@@ -542,8 +542,8 @@ td.r{
 
     <div class="dev-badge">
       <span class="dev-dot"></span>
-      <span class="dev-main">Developed by <b>Vidya Shankar G P</b> 💻</span>
-      <span class="dev-sub">· FM Central</span>
+      <span class="dev-main">Developed by <b>Vidya &amp; Biswajeet</b> 💻</span>
+      <span class="dev-sub">· FM Central Team</span>
     </div>
   </div>
 </div>
@@ -631,7 +631,7 @@ td.r{
   </div>
 
   <div class="fg">
-    <label>Line of Business (LOB) · Last 7 Days</label>
+    <label>Line of Business (LOB)</label>
     <input type="hidden" id="f-lob" value="">
     <div class="lob-tabs" id="tp-lob">
       <div class="lob-pt on" onclick="setLob('',this)">All</div>
@@ -819,6 +819,7 @@ let RAW = [];
 let CPD_RAW = [];
 let LOB_RAW = [];
 let LOB_DATES = [];
+let LOB_PENDING = [];   // LOB dates hidden because data.json has no picked (DRR) data for them yet
 let BASE_DATES = [];
 let PICKED_MAP = {};
 let CPD_PICKED_MAP = {};
@@ -1078,6 +1079,8 @@ function init(payload, cpdPayload, lobPayload){
     LOB_DATES = [...new Set(LOB_RAW.map(r => r.date))]
       .filter(d => d && pickedDateSet.has(d))
       .sort((a,b) => dv(b) - dv(a));
+    LOB_PENDING = [...new Set(LOB_RAW.map(r => r.date))].filter(d => d && !pickedDateSet.has(d))
+      .sort((a,b) => dv(b) - dv(a));
   } else {
     LOB_RAW = [];
     LOB_DATES = [];
@@ -1144,7 +1147,7 @@ function setLob(v, el){
 }
 
 function onLobChange(){
-  // LOB data only covers the last few days: restrict the date list accordingly
+  // LOB view lists every date present in lob_data.json (that also has DRR in data.json)
   DATES = fv('f-lob') ? LOB_DATES : BASE_DATES;
   if (fv('f-lob') && !LOB_DATES.length) {
     setS('err', 'No LOB data: lob_data.json missing/empty or its dates are not in data.json');
@@ -1471,7 +1474,8 @@ function applyFilters(){
         ' in the available LOB dates (' + LOB_DATES[LOB_DATES.length - 1] + ' to ' + LOB_DATES[0] +
         '). DRR shown is the hub total. Try another hub or LOB.');
     } else {
-      setS('ok', '✓ ' + lob + ' view — ' + filtered.length.toLocaleString() + ' records');
+      setS('ok', '✓ ' + lob + ' view — ' + filtered.length.toLocaleString() + ' records' +
+        (LOB_PENDING.length ? '  |  ⚠ ' + LOB_PENDING.join(', ') + ' not shown: no picked (DRR) data in data.json yet — update data.json' : ''));
     }
   } else if (!lob) {
     setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
