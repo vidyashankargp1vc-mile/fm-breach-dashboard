@@ -872,18 +872,34 @@ function setDrrMode(mode, el){
   applyFilters();
 }
 
-function filterByDrr(rows){
+function filterByDrr(rows, field = 'p'){
   if(drrMode === 'all') return rows;
-  if(drrMode === 'lt500') return rows.filter(r => (r.p || 0) < 500);
-  if(drrMode === 'gte500') return rows.filter(r => (r.p || 0) >= 500);
+  if(drrMode === 'lt500') return rows.filter(r => (r[field] || 0) < 500);
+  if(drrMode === 'gte500') return rows.filter(r => (r[field] || 0) >= 500);
   return rows;
 }
 
+// Day before a dd-mm-yyyy date (dispatch breaches are measured against the previous day's DRR = D-2)
+function prevDateStr(s) {
+  const p = String(s).split('-');
+  const d = new Date(Date.UTC(+p[2], +p[1] - 1, +p[0]) - 86400000);
+  return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear();
+}
+function prevDates(set) {
+  return new Set([...set].map(prevDateStr));
+}
+
+// Breach % = pickup breaches / D-1 DRR (p)  +  dispatch breaches / D-2 DRR (p2)
+// pickup = Attempt + EKL + Auto Reset
+function pctNum(d) {
+  const pickup = (d.a || 0) + (d.e || 0) + (d.ar || 0);
+  const disp = d.d || 0;
+  if ((pickup > 0 && !d.p) || (disp > 0 && !d.p2)) return null;   // DRR missing -> cannot compute
+  return (d.p ? pickup / d.p * 100 : 0) + (d.p2 ? disp / d.p2 * 100 : 0);
+}
 function pct(d) {
-  const numerator = (d.a || 0) + (d.e || 0) + (d.ar || 0) + (d.d || 0);
-  const denominator = (d.p || 0) + numerator;
-  if (denominator === 0) return '0.00%';
-  return ((numerator / denominator) * 100).toFixed(2) + '%';
+  const v = pctNum(d);
+  return v === null ? '—' : v.toFixed(2) + '%';
 }
 
 function setS(type, msg) {
@@ -1560,6 +1576,9 @@ function renderKPIs(){
 
   const { overallTotal } = computeHubPickups(ds, PICKED_MAP);
   const finalPicked = isAvg ? (overallTotal / periodDays) : overallTotal;
+  // D-2 DRR (picked count of the day before each selected date) -> denominator for dispatch breach
+  const overallTotal2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).overallTotal;
+  const finalPicked2 = isAvg ? (overallTotal2 / periodDays) : overallTotal2;
 
   const periodLabel = kpiPeriod === 1 ? 'D-1' : kpiPeriod === 999 ? 'Overall' : 'Last ' + kpiPeriod + ' Days';
   const modeLabel = isAvg ? 'Avg Daily ' : '';
@@ -1568,47 +1587,45 @@ function renderKPIs(){
     ? val.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : N(val);
 
-  const totalBreaches = cnt([BA, BE, BR], false) + cnt([BD], true);
-  const totalDenom = finalPicked + totalBreaches;
-  const overallPct = totalDenom > 0 ? ((totalBreaches / totalDenom) * 100).toFixed(2) + '%' : '0.00%';
-
-  const kpiPct = (numerator) => {
-    const d2 = finalPicked + totalBreaches;
-    if (!d2) return '0.00%';
-    return ((numerator / d2) * 100).toFixed(2) + '%';
-  };
-
   const cntBA = cnt([BA]), cntBE = cnt([BE]), cntBR = cnt([BR]), cntBD = cnt([BD], true);
+  const totalBreaches = cntBA + cntBE + cntBR + cntBD;
+
+  const ratio = (num, den) => den > 0 ? (num / den) * 100 : 0;
+  const pctPickup   = ratio(cntBA + cntBE + cntBR, finalPicked);   // pickup breaches / D-1 DRR
+  const pctDispatch = ratio(cntBD, finalPicked2);                  // dispatch breaches / D-2 DRR
+  const overallPct  = (pctPickup + pctDispatch).toFixed(2) + '%';  // overall = pickup % + dispatch %
+  const kpiPct = (num, den) => ratio(num, den).toFixed(2) + '%';
 
   document.getElementById('kpi-bar').innerHTML =
     '<div class="kpi k5">' +
       '<div class="k-lbl">' + modeLabel + 'DRR</div>' +
       '<div class="k-val">' + fmt(finalPicked) + '</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">D-2 DRR (dispatch): ' + fmt(finalPicked2) + '</div>' +
     '</div>' +
     '<div class="kpi k0">' +
       '<div class="k-lbl">' + modeLabel + 'Total Breaches (' + periodLabel + ')</div>' +
       '<div class="k-val">' + fmt(totalBreaches) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + overallPct + ' of DRR+Breaches</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + overallPct + ' = pickup ' + pctPickup.toFixed(2) + '% + dispatch ' + pctDispatch.toFixed(2) + '%</div>' +
     '</div>' +
     '<div class="kpi k1">' +
       '<div class="k-lbl">' + modeLabel + 'Attempt Breach</div>' +
       '<div class="k-val">' + fmt(cntBA) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBA) + '</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBA, finalPicked) + '</div>' +
     '</div>' +
     '<div class="kpi k2">' +
       '<div class="k-lbl">' + modeLabel + 'EKL Issue</div>' +
       '<div class="k-val">' + fmt(cntBE) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBE) + '</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBE, finalPicked) + '</div>' +
     '</div>' +
     '<div class="kpi k3">' +
       '<div class="k-lbl">' + modeLabel + 'Auto Reset</div>' +
       '<div class="k-val">' + fmt(cntBR) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBR) + '</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBR, finalPicked) + '</div>' +
     '</div>' +
     '<div class="kpi k4">' +
       '<div class="k-lbl">' + modeLabel + 'Dispatch Breach (CPD)</div>' +
       '<div class="k-val">' + fmt(cntBD) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBD) + '</div>' +
+      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBD, finalPicked2) + '</div>' +
     '</div>';
 }
 
@@ -1724,6 +1741,7 @@ function renderGmView() {
   const ds = datesForN(gmPeriod);
   const rows = filtered.filter(r => ds.has(normalizeDateStr(r.date)));
   const { hubTotals } = computeHubPickups(ds, PICKED_MAP);
+  const hubTotals2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).hubTotals;   // D-2 DRR for dispatch
 
   const gmAgg = {};
   // key by lowercase GM so different casings merge into one row
@@ -1733,14 +1751,22 @@ function renderGmView() {
     const meta = HUB_MAP[hubNorm] || {};
     const gm = meta.gm || '(Unknown)';
     const k = gmKey(gm);
-    if (!gmAgg[k]) gmAgg[k] = { gm, p: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
+    if (!gmAgg[k]) gmAgg[k] = { gm, p: 0, p2: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
     gmAgg[k].p += hubTotals[hubNorm] || 0;
+  });
+
+  Object.keys(hubTotals2).forEach(hubNorm => {
+    const meta = HUB_MAP[hubNorm] || {};
+    const gm = meta.gm || '(Unknown)';
+    const k = gmKey(gm);
+    if (!gmAgg[k]) gmAgg[k] = { gm, p: 0, p2: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
+    gmAgg[k].p2 += hubTotals2[hubNorm] || 0;
   });
 
   rows.forEach(r => {
     const gm = r.gm || '(Unknown)';
     const k = gmKey(gm);
-    if (!gmAgg[k]) gmAgg[k] = { gm, p: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
+    if (!gmAgg[k]) gmAgg[k] = { gm, p: 0, p2: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
     const cnt = r.cnt || 1;
     if (r.bucket === BA)  gmAgg[k].a  += cnt;
     if (r.bucket === BE)  gmAgg[k].e  += cnt;
@@ -1749,11 +1775,11 @@ function renderGmView() {
     gmAgg[k].t += cnt;
   });
 
-  const colKeys = ['gm', 't', 'a', 'e', 'ar', 'd', 'p', 'bp'];
+  const colKeys = ['gm', 't', 'a', 'e', 'ar', 'd', 'p', 'p2', 'bp'];
   const gmRows = Object.values(gmAgg).sort((a, b) => {
     const key = colKeys[gmSort.col];
-    const av = key === 'bp' ? (a.p + a.t > 0 ? a.t / (a.p + a.t) : 0) : a[key];
-    const bv = key === 'bp' ? (b.p + b.t > 0 ? b.t / (b.p + b.t) : 0) : b[key];
+    const av = key === 'bp' ? (pctNum(a) || 0) : a[key];
+    const bv = key === 'bp' ? (pctNum(b) || 0) : b[key];
     if (typeof av === 'string') return gmSort.asc ? av.localeCompare(bv) : bv.localeCompare(av);
     return gmSort.asc ? av - bv : bv - av;
   });
@@ -1764,13 +1790,10 @@ function renderGmView() {
     return;
   }
 
-  const gt = { p: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
-  gmRows.forEach(r => { gt.p += r.p; gt.a += r.a; gt.e += r.e; gt.ar += r.ar; gt.d += r.d; gt.t += r.t; });
+  const gt = { p: 0, p2: 0, a: 0, e: 0, ar: 0, d: 0, t: 0 };
+  gmRows.forEach(r => { gt.p += r.p; gt.p2 += r.p2; gt.a += r.a; gt.e += r.e; gt.ar += r.ar; gt.d += r.d; gt.t += r.t; });
 
-  const bpFmt = r => {
-    const denom = (r.p || 0) + (r.t || 0);
-    return denom > 0 ? ((r.t / denom) * 100).toFixed(2) + '%' : '—';
-  };
+  const bpFmt = r => pct(r);
 
   const thG = (label, ci, cls = '') => {
     const sc = gmSort.col === ci ? (gmSort.asc ? ' sorted-asc' : ' sorted-desc') : '';
@@ -1784,8 +1807,9 @@ function renderGmView() {
     + thG('EKL Issue', 3, 'r')
     + thG('Auto Reset', 4, 'r')
     + thG('Dispatch Breach', 5, 'r')
-    + thG('DRR', 6, 'r')
-    + thG('Breach %', 7, 'r')
+    + thG('DRR (D-1)', 6, 'r')
+    + thG('DRR (D-2)', 7, 'r')
+    + thG('Breach %', 8, 'r')
     + '</tr></thead>';
 
   html += '<tbody>';
@@ -1798,6 +1822,7 @@ function renderGmView() {
       + '<td class="r">' + N(r.ar) + '</td>'
       + '<td class="r">' + N(r.d) + '</td>'
       + '<td class="r">' + N(r.p) + '</td>'
+      + '<td class="r">' + N(r.p2) + '</td>'
       + '<td class="r">' + bpFmt(r) + '</td>'
       + '</tr>';
   });
@@ -1810,6 +1835,7 @@ function renderGmView() {
     + '<td class="r">' + N(gt.ar) + '</td>'
     + '<td class="r">' + N(gt.d) + '</td>'
     + '<td class="r">' + N(gt.p) + '</td>'
+    + '<td class="r">' + N(gt.p2) + '</td>'
     + '<td class="r">' + bpFmt(gt) + '</td>'
     + '</tr>';
 
@@ -1996,16 +2022,15 @@ function sortRows(rows,col,asc,buckets,periodDays){
     if(sE) numericKeys.push('e');
     if(sR) numericKeys.push('ar');
     if(sD) numericKeys.push('d');
-    numericKeys.push('p');
+    if (sD && !sA) numericKeys.push('p2');                                   // dispatch table: DRR column is D-2
+    else { numericKeys.push('p'); if (sD) numericKeys.push('p2'); }          // overall: DRR (D-1) + DRR (D-2)
     numericKeys.push('bp');
     numericKeys.push('sugg');
     key = numericKeys[col - 6] || 't';
   }
 
   const getSuggVal = r => {
-    const totalBreaches = (r.a || 0) + (r.e || 0) + (r.ar || 0) + (r.d || 0);
-    const denom = (r.p || 0) + totalBreaches;
-    const bp = denom > 0 ? (totalBreaches / denom) * 100 : 0;
+    const bp = pctNum(r) || 0;
     if (bp <= 2 || (r.t || 0) <= 400) return 'No buffer required';
     const capDates = getCapacityDates();
     const todayDate = capDates.length >= 2 ? capDates[capDates.length - 2] : null;
@@ -2017,8 +2042,8 @@ function sortRows(rows,col,asc,buckets,periodDays){
   };
 
   return [...rows].sort((a,b) => {
-    let av = key === 'bp' ? (a.p ? (a.t / a.p) : 0) : key === 'sugg' ? getSuggVal(a) : a[key];
-    let bv = key === 'bp' ? (b.p ? (b.t / b.p) : 0) : key === 'sugg' ? getSuggVal(b) : b[key];
+    let av = key === 'bp' ? (pctNum(a) || 0) : key === 'sugg' ? getSuggVal(a) : a[key];
+    let bv = key === 'bp' ? (pctNum(b) || 0) : key === 'sugg' ? getSuggVal(b) : b[key];
 
     if(typeof av === 'string') return asc ? av.localeCompare(bv) : bv.localeCompare(av);
     return asc ? av - bv : bv - av;
@@ -2039,6 +2064,9 @@ function renderSec(sec){
   const rows = targetFilteredRows.filter(r => ds.has(normalizeDateStr(r.date)) && buckets.includes(r.bucket));
   const agg = {};
 
+  // D-2 DRR: picked count of the day before the breach date (denominator for dispatch breach)
+  const p2Of = (hubNorm, dateStr) => CPD_PICKED_MAP[hubNorm + '||' + prevDateStr(dateStr)] || 0;
+
   Object.keys(hubTotals).forEach(hubNorm => {
     const meta = HUB_MAP[hubNorm] || {};
     agg[hubNorm] = {
@@ -2048,6 +2076,7 @@ function renderSec(sec){
       rm: meta.rm || '',
       am: meta.am || '',
       p: hubTotals[hubNorm] || 0,
+      p2: 0,
       a: 0, e: 0, ar: 0, d: 0, t: 0,
       byDate: {}
     };
@@ -2060,13 +2089,14 @@ function renderSec(sec){
     if(!agg[hubNorm]){
       agg[hubNorm] = {
         ph: r.ph, zone: r.zone, gm: r.gm, rm: r.rm, am: r.am,
-        p: 0, a: 0, e: 0, ar: 0, d: 0, t: 0, byDate: {}
+        p: 0, p2: 0, a: 0, e: 0, ar: 0, d: 0, t: 0, byDate: {}
       };
     }
 
     if(!agg[hubNorm].byDate[rDate]){
       agg[hubNorm].byDate[rDate] = {
         p: hubDateMap[hubNorm + '||' + rDate] || 0,
+        p2: p2Of(hubNorm, rDate),
         a: 0, e: 0, ar: 0, d: 0, t: 0
       };
     }
@@ -2083,23 +2113,24 @@ function renderSec(sec){
   Object.keys(hubDateMap).forEach(key => {
     const [hubNorm, dStr] = key.split('||');
     if(agg[hubNorm] && !agg[hubNorm].byDate[dStr]){
-      agg[hubNorm].byDate[dStr] = { p: hubDateMap[key], a: 0, e: 0, ar: 0, d: 0, t: 0 };
+      agg[hubNorm].byDate[dStr] = { p: hubDateMap[key], p2: p2Of(hubNorm, dStr), a: 0, e: 0, ar: 0, d: 0, t: 0 };
     }
   });
 
   Object.values(agg).forEach(h => {
     Object.values(h.byDate).forEach(d => {
-      h.a += d.a; h.e += d.e; h.ar += d.ar; h.d += d.d; h.t += d.t;
+      h.p2 += d.p2; h.a += d.a; h.e += d.e; h.ar += d.ar; h.d += d.d; h.t += d.t;
     });
   });
 
   const ss = sortState[sec];
   const hubRows = filterByDrr(
-    sortRows(Object.values(agg), ss.col, ss.asc, buckets, periodDays)
+    sortRows(Object.values(agg), ss.col, ss.asc, buckets, periodDays),
+    isDispatchSec ? 'p2' : 'p'
   );
 
-  const gt = { p:0, a:0, e:0, ar:0, d:0, t:0 };
-  hubRows.forEach(r => { gt.p += r.p; gt.a += r.a; gt.e += r.e; gt.ar += r.ar; gt.d += r.d; gt.t += r.t; });
+  const gt = { p:0, p2:0, a:0, e:0, ar:0, d:0, t:0 };
+  hubRows.forEach(r => { gt.p += r.p; gt.p2 += r.p2; gt.a += r.a; gt.e += r.e; gt.ar += r.ar; gt.d += r.d; gt.t += r.t; });
 
   const tbl = document.getElementById('t' + sec);
   if(!hubRows.length){
@@ -2122,7 +2153,11 @@ function renderSec(sec){
   if(sE) header += thC(prefix + 'EKL Issue', numCI++, 'r');
   if(sR) header += thC(prefix + 'Auto Reset', numCI++, 'r');
   if(sD) header += thC(prefix + 'Dispatch Breach', numCI++, 'r');
-  header += thC(prefix + 'DRR', numCI++, 'r') + thC(prefix + 'Breach %', numCI++, 'r') + thC('Cap Today', numCI++, 'r') + thC('Cap Tomorrow', numCI++, 'r') + thC('Suggestion', numCI++) + '</tr></thead>';
+  let drrHdr;
+  if (sD && !sA) drrHdr = thC(prefix + 'DRR (D-2)', numCI++, 'r');
+  else if (sD)   drrHdr = thC(prefix + 'DRR (D-1)', numCI++, 'r') + thC(prefix + 'DRR (D-2)', numCI++, 'r');
+  else           drrHdr = thC(prefix + 'DRR', numCI++, 'r');
+  header += drrHdr + thC(prefix + 'Breach %', numCI++, 'r') + thC('Cap Today', numCI++, 'r') + thC('Cap Tomorrow', numCI++, 'r') + thC('Suggestion', numCI++) + '</tr></thead>';
 
   const zbadge = z => {
     const zn = z ? String(z).charAt(0).toUpperCase() + String(z).slice(1).toLowerCase() : 'Unknown';
@@ -2140,16 +2175,16 @@ function renderSec(sec){
     if(sE) html += '<td class="r">' + formatValue(d.e) + '</td>';
     if(sR) html += '<td class="r">' + formatValue(d.ar) + '</td>';
     if(sD) html += '<td class="r">' + formatValue(d.d) + '</td>';
-    html += '<td class="r" style="color:var(--teal);font-weight:700">' + formatValue(d.p) + '</td>';
+    const drrCell = v => '<td class="r" style="color:var(--teal);font-weight:700">' + formatValue(v) + '</td>';
+    if (sD && !sA) html += drrCell(d.p2);
+    else { html += drrCell(d.p); if (sD) html += drrCell(d.p2); }
     html += '<td class="r">' + pct(d) + '</td>';
     return html;
   };
 
   const getSuggText = d => {
     // Step 1: Grand Total <= 400 OR Breach % <= 2% → No buffer required
-    const totalBreaches = (d.a || 0) + (d.e || 0) + (d.ar || 0) + (d.d || 0);
-    const denominator = (d.p || 0) + totalBreaches;
-    const breachPct = denominator > 0 ? (totalBreaches / denominator) * 100 : 0;
+    const breachPct = pctNum(d) || 0;
 
     if ((d.t || 0) <= 400 || breachPct <= 2) {
       return 'No buffer required';
@@ -2240,7 +2275,9 @@ function renderSec(sec){
       if(sE) subHtml += '<th class="r">EKL</th>';
       if(sR) subHtml += '<th class="r">Auto Reset</th>';
       if(sD) subHtml += '<th class="r">Dispatch</th>';
-      subHtml += '<th class="r">Picked</th><th class="r">Breach %</th></tr></thead><tbody>';
+      subHtml += (sD && !sA ? '<th class="r">Picked (D-2)</th>'
+                 : sD ? '<th class="r">Picked (D-1)</th><th class="r">Picked (D-2)</th>'
+                 : '<th class="r">Picked</th>') + '<th class="r">Breach %</th></tr></thead><tbody>';
 
       breachOnlyDates.forEach(dk => {
         const dd = r.byDate[dk];
@@ -2251,7 +2288,8 @@ function renderSec(sec){
         if(sE) subHtml += '<td class="r">' + N(dd.e) + '</td>';
         if(sR) subHtml += '<td class="r">' + N(dd.ar) + '</td>';
         if(sD) subHtml += '<td class="r">' + N(dd.d) + '</td>';
-        subHtml += '<td class="r">' + N(dd.p) + '</td>' +
+        subHtml += (sD && !sA ? '<td class="r">' + N(dd.p2) + '</td>'
+                   : '<td class="r">' + N(dd.p) + '</td>' + (sD ? '<td class="r">' + N(dd.p2) + '</td>' : '')) +
           '<td class="r">' + pct(dd) + '</td>' +
           '</tr>';
       });
