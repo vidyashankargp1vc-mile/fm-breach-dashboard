@@ -888,7 +888,11 @@ function prevDateStr(s) {
 function prevDates(set) {
   return new Set([...set].map(prevDateStr));
 }
-
+function nextDateStr(s) {
+  const p = String(s).split('-');
+  const d = new Date(Date.UTC(+p[2], +p[1] - 1, +p[0]) + 86400000);
+  return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear();
+}
 // Breach % = pickup breaches / D-1 DRR (p)  +  dispatch breaches / D-2 DRR (p2)
 // pickup = Attempt + EKL + Auto Reset
 function pctNum(d) {
@@ -1112,14 +1116,13 @@ function init(payload, cpdPayload, lobPayload){
   selectedDates = new Set();
 
   document.getElementById('hdr-meta').textContent =
-    DATES.length + ' dates · ' +
-    RAW.length.toLocaleString() +
-    ' main breaches · Latest: ' + (DATES[0] || 'N/A');
+  DATES.length + ' dates · ' +
+  RAW.length.toLocaleString() +
+  ' main breaches · Latest: ' + (DATES[0] ? nextDateStr(DATES[0]) : 'N/A');
 
-  if (DATES.length > 0) {
-    document.getElementById('last-upd').textContent = 'Last updated: ' + DATES[0];
-  }
-
+if (DATES.length > 0) {
+  document.getElementById('last-upd').textContent = 'Last updated: ' + nextDateStr(DATES[0]);
+}
   buildFilters();
   applyFilters();
 
