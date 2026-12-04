@@ -527,6 +527,7 @@ td.r{
 <div class="hdr">
   <div>
     <div class="hdr-title">🚚 FM Functional Breach Dashboard</div>
+    <div class="hdr-meta" id="hdr-meta">Loading...</div>
   </div>
 
   <div style="display:flex;align-items:center;gap:8px;">
@@ -1110,7 +1111,10 @@ function init(payload, cpdPayload, lobPayload){
 
   selectedDates = new Set();
 
-
+  document.getElementById('hdr-meta').textContent =
+    DATES.length + ' dates · ' +
+    RAW.length.toLocaleString() +
+    ' main breaches · Latest: ' + (DATES[0] || 'N/A');
 
   if (DATES.length > 0) {
     document.getElementById('last-upd').textContent = 'Last updated: ' + DATES[0];
