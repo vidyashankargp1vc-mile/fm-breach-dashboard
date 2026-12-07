@@ -819,7 +819,7 @@ let RAW = [];
 let CPD_RAW = [];
 let LOB_RAW = [];
 let LOB_DATES = [];
-let LOB_PENDING = [];   // LOB dates hidden because data.json has no picked (DRR) data for them yet
+let LOB_PENDING = [];   // LOB dates hidden because data*.json has no picked (DRR) data for them yet
 let BASE_DATES = [];
 let PICKED_MAP = {};
 let CPD_PICKED_MAP = {};
@@ -928,11 +928,52 @@ function normalizeDateStr(d) {
   return s;
 }
 
+// ─────────────────────────────────────────────
+// MULTI-FILE LOADER: data.json, data1.json, data_2.json, data-jan.json ...
+// (cpd_data.json / lob_data.json are NOT matched: names must start with "data")
+// ─────────────────────────────────────────────
+const fetchJson = async f => {
+  try {
+    const r = await fetch(f + '?v=' + Date.now(), { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+};
+
+// Finds data*.json: directory listing if server exposes it, else probes data.json, data1..data30.json
+async function discoverDataFiles() {
+  try {
+    const r = await fetch('./', { cache: 'no-store' });
+    if (r.ok) {
+      const html = await r.text();
+      const found = [...html.matchAll(/href="(?:\.\/)?(data[^"\/]*\.json)"/gi)].map(m => m[1]);
+      if (found.length) return [...new Set(found)].sort();
+    }
+  } catch {}
+  return ['data.json', ...Array.from({ length: 30 }, (_, i) => `data${i + 1}.json`)];
+}
+
+// Merge: breach_data & hub_capacity concatenated; picked_data merged per hub (later file wins per date)
+async function loadAllDataFiles() {
+  const files = await discoverDataFiles();
+  const payloads = (await Promise.all(files.map(fetchJson))).filter(Boolean);
+  if (!payloads.length) throw new Error('no data*.json found');
+
+  const breach = [], cap = [], pickedByHub = {};
+  payloads.forEach(p => {
+    if (Array.isArray(p)) { breach.push(...p); return; }
+    breach.push(...(p.breach_data || p.data || []));
+    cap.push(...(p.hub_capacity || []));
+    (p.picked_data || p.Picked_Data || p.pickedData || []).forEach(row => {
+      const hub = String(row.Hub || row.hub || row.HUB || row['Hub Name'] || '').trim().toLowerCase();
+      if (hub) pickedByHub[hub] = Object.assign(pickedByHub[hub] || {}, row);
+    });
+  });
+  return { breach_data: breach, picked_data: Object.values(pickedByHub), hub_capacity: cap };
+}
+
 async function loadData(){
   try{
-    const response = await fetch('data.json?v=' + Date.now(), { cache: "no-store" });
-    if(!response.ok) throw new Error('HTTP ' + response.status);
-    const payload = await response.json();
+    const payload = await loadAllDataFiles();
 
     let cpdPayload = null;
     try {
@@ -1094,7 +1135,7 @@ function init(payload, cpdPayload, lobPayload){
   if (lobPayload && Array.isArray(lobPayload.lob_data)) {
     LOB_RAW = processDataSet({ breach_data: lobPayload.lob_data }).rows;
     LOB_RAW.forEach(r => { r.partner = canon('partner', r.partner) || 'Unknown'; });
-    // Keep only LOB dates that also have picked (DRR) data in data.json, else hubs show 0
+    // Keep only LOB dates that also have picked (DRR) data in data*.json, else hubs show 0
     const pickedDateSet = new Set(Object.keys(PICKED_MAP).map(k => k.split('||')[1]));
     LOB_DATES = [...new Set(LOB_RAW.map(r => r.date))]
       .filter(d => d && pickedDateSet.has(d))
@@ -1166,10 +1207,10 @@ function setLob(v, el){
 }
 
 function onLobChange(){
-  // LOB view lists every date present in lob_data.json (that also has DRR in data.json)
+  // LOB view lists every date present in lob_data.json (that also has DRR in data*.json)
   DATES = fv('f-lob') ? LOB_DATES : BASE_DATES;
   if (fv('f-lob') && !LOB_DATES.length) {
-    setS('err', 'No LOB data: lob_data.json missing/empty or its dates are not in data.json');
+    setS('err', 'No LOB data: lob_data.json missing/empty or its dates are not in data*.json');
   } else {
     setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
   }
@@ -1494,7 +1535,7 @@ function applyFilters(){
         '). DRR shown is the hub total. Try another hub or LOB.');
     } else {
       setS('ok', '✓ ' + lob + ' view — ' + filtered.length.toLocaleString() + ' records' +
-        (LOB_PENDING.length ? '  |  ⚠ ' + LOB_PENDING.join(', ') + ' not shown: no picked (DRR) data in data.json yet — update data.json' : ''));
+        (LOB_PENDING.length ? '  |  ⚠ ' + LOB_PENDING.join(', ') + ' not shown: no picked (DRR) data in data*.json yet — update data files' : ''));
     }
   } else if (!lob) {
     setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
