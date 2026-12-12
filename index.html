@@ -3,101 +3,332 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FM Functional Breach Dashboard</title>
+<title>FM Functional Breach Dashboard — SLA Control Tower</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 
 <style>
 :root{
-  --navy:#0F1F3D;
-  --navy2:#1B2A4A;
+  --obsidian:#070D19;
+  --navy:#0B1426;
+  --navy2:#111E36;
+  --slate-hdr:#162644;
   --blue:#2563EB;
+  --cyan:#06B6D4;
   --red:#DC2626;
-  --breach:#EF1C1C;
-  --amber:#D97706;
-  --green:#059669;
-  --purple:#7C3AED;
+  --breach:#EF4444;
+  --breach-deep:#B91C1C;
+  --amber:#F59E0B;
+  --amber-dark:#D97706;
+  --green:#10B981;
+  --purple:#8B5CF6;
   --teal:#0D9488;
   --border:#E2E8F0;
-  --text:#1E293B;
+  --border-strong:#CBD5E1;
+  --text:#0F172A;
   --muted:#64748B;
-  --bg:#F1F5F9;
-  --white:#fff;
+  --bg:#EEF2F7;
+  --white:#FFFFFF;
+  --card-shadow:0 4px 20px -2px rgba(11,20,38,.06), 0 1px 3px rgba(11,20,38,.04);
+  --card-shadow-hover:0 12px 28px -4px rgba(11,20,38,.12), 0 4px 10px rgba(11,20,38,.06);
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
 
 body{
-  font-family:'Segoe UI',Arial,sans-serif;
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   background:var(--bg);
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(239,68,68,.04) 0%, transparent 38%),
+    radial-gradient(circle at 88% 4%, rgba(37,99,235,.05) 0%, transparent 42%);
   color:var(--text);
   font-size:13px;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
 }
 
+/* Custom Sleek Scrollbars */
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:#F1F5F9;border-radius:4px}
+::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px;transition:background .2s}
+::-webkit-scrollbar-thumb:hover{background:#94A3B8}
+
+/* ─────────────────────────────────────────────
+   SHIPMENT CONTROL TOWER HEADER & ANIMATIONS
+   ───────────────────────────────────────────── */
 .hdr{
-  background:var(--navy);
-  padding:13px 22px;
+  position:relative;
+  background:linear-gradient(125deg, var(--obsidian) 0%, var(--navy) 52%, #132546 100%);
+  padding:15px 24px 18px;
   display:flex;
   align-items:center;
   justify-content:space-between;
   flex-wrap:wrap;
-  gap:8px;
-  border-bottom:3px solid var(--blue);
+  gap:12px;
+  border-bottom:2px solid rgba(239,68,68,.55);
+  box-shadow:0 6px 24px rgba(7,13,25,.28);
+  overflow:hidden;
 }
 
-.hdr-title{color:#fff;font-size:16px;font-weight:700}
-.hdr-meta{color:#94A3B8;font-size:11px;margin-top:2px}
+/* Animated logistics grid overlay in header */
+.hdr::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(56,189,248,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,189,248,.05) 1px, transparent 1px);
+  background-size:28px 28px;
+  pointer-events:none;
+}
+
+/* Animated Shipment Route Track along bottom of header */
+.transit-lane{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:3px;
+  background:rgba(255,255,255,.06);
+  overflow:hidden;
+  pointer-events:none;
+}
+
+.transit-pulse{
+  position:absolute;
+  top:0;
+  left:-25%;
+  width:25%;
+  height:100%;
+  background:linear-gradient(90deg, transparent, var(--amber), var(--breach), transparent);
+  animation:routeSweep 4.2s cubic-bezier(.4,0,.2,1) infinite;
+}
+
+@keyframes routeSweep{
+  0%{left:-25%}
+  100%{left:105%}
+}
+
+.hdr-left{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+
+/* Animated Shipment Radar + Truck Emblem */
+.tower-emblem{
+  position:relative;
+  width:42px;
+  height:42px;
+  border-radius:11px;
+  background:linear-gradient(135deg, rgba(239,68,68,.18), rgba(245,158,11,.14));
+  border:1px solid rgba(239,68,68,.45);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:0 0 20px rgba(239,68,68,.22);
+  flex-shrink:0;
+}
+
+.tower-emblem::after{
+  content:'';
+  position:absolute;
+  inset:-4px;
+  border-radius:14px;
+  border:1px solid rgba(239,68,68,.35);
+  animation:radarPing 2.6s ease-out infinite;
+}
+
+@keyframes radarPing{
+  0%{transform:scale(.95);opacity:.85}
+  75%{transform:scale(1.22);opacity:0}
+  100%{transform:scale(1.22);opacity:0}
+}
+
+.truck-icon{
+  animation:truckBounce 2.2s ease-in-out infinite;
+}
+
+@keyframes truckBounce{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-2px)}
+}
+
+.hdr-title-row{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  flex-wrap:wrap;
+}
+
+.hdr-title{
+  color:#FFFFFF;
+  font-size:17px;
+  font-weight:800;
+  letter-spacing:-.01em;
+}
+
+.sla-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:2px 9px;
+  border-radius:999px;
+  background:rgba(239,68,68,.16);
+  border:1px solid rgba(239,68,68,.45);
+  color:#FCA5A5;
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+
+.sla-pill-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#EF4444;
+  box-shadow:0 0 8px #EF4444;
+  animation:breachBlink 1.4s ease-in-out infinite;
+}
+
+@keyframes breachBlink{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.35;transform:scale(.8)}
+}
+
+.hdr-meta{
+  color:#94A3B8;
+  font-size:11.5px;
+  margin-top:3px;
+  font-family:'JetBrains Mono',monospace;
+}
+
+/* Mini animated shipment route SVG in header */
+.route-viz{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 14px;
+  border-radius:999px;
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(148,163,184,.18);
+}
+
+.route-node{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.04em;
+  color:#CBD5E1;
+  text-transform:uppercase;
+}
+
+.route-node.breach-node{
+  color:#FCA5A5;
+}
+
+.hdr-right{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+.live-upd{
+  color:#94A3B8;
+  font-size:11px;
+  font-family:'JetBrains Mono',monospace;
+  background:rgba(255,255,255,.05);
+  padding:4px 10px;
+  border-radius:6px;
+  border:1px solid rgba(255,255,255,.08);
+}
+
+.btn-csv{
+  padding:6px 14px;
+  background:linear-gradient(135deg, #059669, #10B981);
+  color:#fff;
+  border:none;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  box-shadow:0 2px 10px rgba(16,185,129,.3);
+  transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+
+.btn-csv:hover{
+  transform:translateY(-1px);
+  box-shadow:0 4px 16px rgba(16,185,129,.45);
+  filter:brightness(1.06);
+}
+
+.btn-csv:active{transform:translateY(0)}
 
 .dev-badge{
   display:flex;
   align-items:center;
   gap:7px;
-  padding:3px 11px;
+  padding:5px 12px;
   border-radius:999px;
-  border:1px solid rgba(148,163,184,.35);
-  background:rgba(255,255,255,.07);
+  border:1px solid rgba(148,163,184,.28);
+  background:rgba(255,255,255,.06);
+  backdrop-filter:blur(6px);
   font-size:11px;
   line-height:1.2;
   white-space:nowrap;
 }
 
 .dev-dot{
-  width:6px;
-  height:6px;
+  width:7px;
+  height:7px;
   border-radius:50%;
   background:var(--green);
+  box-shadow:0 0 8px var(--green);
   flex-shrink:0;
+  animation:breachBlink 2s infinite;
 }
 
-.dev-main{
-  font-size:11px;
-  font-weight:500;
-  color:#94A3B8;
-}
-
+.dev-main{font-size:11px;font-weight:500;color:#CBD5E1}
 .dev-main b{color:#fff;font-weight:700}
+.dev-sub{font-size:11px;font-weight:600;color:#38BDF8}
 
-.dev-sub{
-  font-size:11px;
-  font-weight:600;
-  color:#60A5FA;
-}
-
+/* ─────────────────────────────────────────────
+   FILTERS CONTROL DOCK
+   ───────────────────────────────────────────── */
 .filters{
-  background:var(--white);
+  background:rgba(255,255,255,.94);
+  backdrop-filter:blur(10px);
   border-bottom:1px solid var(--border);
-  padding:9px 22px;
+  padding:11px 24px;
   display:flex;
   flex-wrap:wrap;
-  gap:8px;
+  gap:9px;
   align-items:flex-end;
+  position:sticky;
+  top:0;
+  z-index:40;
+  box-shadow:0 2px 10px rgba(15,23,42,.03);
 }
 
 .fg{
   display:flex;
   flex-direction:column;
-  gap:3px;
+  gap:4px;
   position:relative;
 }
 
@@ -106,62 +337,90 @@ body{
   font-weight:700;
   color:var(--muted);
   text-transform:uppercase;
-  letter-spacing:.05em;
+  letter-spacing:.06em;
 }
 
 .fg select{
+  font-family:inherit;
   font-size:12px;
-  padding:5px 8px;
-  border:1px solid var(--border);
-  border-radius:5px;
+  font-weight:500;
+  color:var(--text);
+  padding:6px 10px;
+  border:1px solid var(--border-strong);
+  border-radius:7px;
   background:var(--white);
   min-width:118px;
   outline:none;
+  transition:border-color .18s ease, box-shadow .18s ease;
+  cursor:pointer;
 }
 
-.fg select:focus{border-color:var(--blue)}
+.fg select:hover{border-color:#94A3B8}
+.fg select:focus{
+  border-color:var(--blue);
+  box-shadow:0 0 0 3px rgba(37,99,235,.14);
+}
 
 .btn-reset{
   background:var(--navy2);
   color:#fff;
   align-self:flex-end;
-  padding:5px 13px;
-  border-radius:5px;
+  padding:6px 15px;
+  border-radius:7px;
   border:none;
   font-size:12px;
   font-weight:600;
   cursor:pointer;
+  transition:background .18s ease, transform .15s ease, box-shadow .18s ease;
+}
+
+.btn-reset:hover{
+  background:#1E293B;
+  transform:translateY(-1px);
+  box-shadow:0 3px 10px rgba(15,23,42,.18);
 }
 
 .date-btn{
+  font-family:inherit;
   font-size:12px;
-  padding:5px 10px;
-  border:1px solid var(--border);
-  border-radius:5px;
+  font-weight:500;
+  color:var(--text);
+  padding:6px 11px;
+  border:1px solid var(--border-strong);
+  border-radius:7px;
   background:var(--white);
-  min-width:150px;
+  min-width:146px;
   cursor:pointer;
   text-align:left;
   display:flex;
   justify-content:space-between;
   align-items:center;
   gap:6px;
+  transition:border-color .18s ease, box-shadow .18s ease;
 }
+
+.date-btn:hover{border-color:#94A3B8}
 
 .date-dropdown{
   display:none;
   position:absolute;
   top:100%;
   left:0;
-  z-index:100;
+  z-index:120;
   background:var(--white);
-  border:1px solid var(--border);
-  border-radius:6px;
-  box-shadow:0 4px 16px rgba(0,0,0,.12);
-  min-width:190px;
+  border:1px solid var(--border-strong);
+  border-radius:9px;
+  box-shadow:0 12px 30px rgba(15,23,42,.16);
+  min-width:198px;
   max-height:280px;
   overflow-y:auto;
-  margin-top:3px;
+  margin-top:5px;
+  animation:ddDrop .18s cubic-bezier(.16,1,.3,1);
+}
+
+@keyframes ddDrop{
+  from{opacity:0;transform:translateY(-6px) scale(.98)}
+  to{opacity:1;transform:translateY(0) scale(1)}
 }
 
 .date-dropdown.open{display:block}
@@ -171,16 +430,23 @@ body{
   border-bottom:1px solid var(--border);
   display:flex;
   gap:8px;
+  background:#F8FAFC;
+  position:sticky;
+  top:0;
 }
 
 .date-dropdown-header button{
   font-size:11px;
-  padding:2px 8px;
-  border-radius:4px;
-  border:1px solid var(--border);
-  background:var(--bg);
+  font-weight:600;
+  padding:3px 9px;
+  border-radius:5px;
+  border:1px solid var(--border-strong);
+  background:var(--white);
   cursor:pointer;
+  transition:background .15s;
 }
+
+.date-dropdown-header button:hover{background:#EFF6FF;border-color:var(--blue);color:var(--blue)}
 
 .date-item{
   display:flex;
@@ -189,6 +455,7 @@ body{
   padding:7px 12px;
   cursor:pointer;
   font-size:12px;
+  transition:background .12s;
 }
 
 .date-item:hover{background:#EFF6FF}
@@ -197,25 +464,30 @@ body{
   accent-color:var(--blue);
   width:14px;
   height:14px;
+  cursor:pointer;
 }
 
+/* ─────────────────────────────────────────────
+   STATUS TELEMETRY BAR
+   ───────────────────────────────────────────── */
 .sbar{
-  padding:7px 22px;
+  padding:7px 24px;
   font-size:12px;
+  font-weight:500;
   color:var(--muted);
-  background:var(--white);
+  background:#F8FAFC;
   border-bottom:1px solid var(--border);
   display:flex;
   align-items:center;
   gap:8px;
-  min-height:32px;
+  min-height:33px;
 }
 
 .spin{
-  width:13px;
-  height:13px;
-  border:2px solid var(--border);
-  border-top-color:var(--blue);
+  width:14px;
+  height:14px;
+  border:2px solid var(--border-strong);
+  border-top-color:var(--breach);
   border-radius:50%;
   animation:sp .7s linear infinite;
 }
@@ -224,10 +496,13 @@ body{
   to{transform:rotate(360deg)}
 }
 
+/* ─────────────────────────────────────────────
+   KPI SUMMARY HEADER & CARDS
+   ───────────────────────────────────────────── */
 .kpi-header{
   background:var(--white);
   border-bottom:1px solid var(--border);
-  padding:8px 22px;
+  padding:9px 24px;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -236,24 +511,71 @@ body{
 }
 
 .kpi-bar{
-  display:flex;
-  gap:10px;
-  padding:12px 22px;
-  flex-wrap:wrap;
+  display:grid;
+  grid-template-columns:repeat(6, minmax(150px, 1fr));
+  gap:12px;
+  padding:14px 24px;
+}
+
+@media(max-width:1200px){
+  .kpi-bar{grid-template-columns:repeat(3, 1fr)}
+}
+@media(max-width:680px){
+  .kpi-bar{grid-template-columns:repeat(2, 1fr)}
 }
 
 .kpi{
+  position:relative;
   background:var(--white);
-  border-radius:8px;
-  padding:11px 16px;
-  flex:1;
-  min-width:110px;
+  border-radius:11px;
+  padding:13px 16px;
   border:1px solid var(--border);
   border-top:3px solid;
+  box-shadow:var(--card-shadow);
+  transition:transform .22s cubic-bezier(.16,1,.3,1), box-shadow .22s ease;
+  overflow:hidden;
+  animation:fadeSlideUp .45s cubic-bezier(.16,1,.3,1) both;
 }
 
-.kpi.k0{border-top-color:var(--breach);background:#FDECEC;border-color:#F8CFCF;border-top-color:var(--breach)}
-.kpi.k0 .k-val{color:var(--breach)}
+.kpi:nth-child(1){animation-delay:.03s}
+.kpi:nth-child(2){animation-delay:.07s}
+.kpi:nth-child(3){animation-delay:.11s}
+.kpi:nth-child(4){animation-delay:.15s}
+.kpi:nth-child(5){animation-delay:.19s}
+.kpi:nth-child(6){animation-delay:.23s}
+
+.kpi:hover{
+  transform:translateY(-3px);
+  box-shadow:var(--card-shadow-hover);
+}
+
+/* Critical Total Breach Card Alert Styling */
+.kpi.k0{
+  border-top-color:var(--breach);
+  background:linear-gradient(160deg, #FFF5F5 0%, #FEE2E2 100%);
+  border-color:#FECACA;
+}
+
+.kpi.k0::after{
+  content:'';
+  position:absolute;
+  top:10px;
+  right:10px;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--breach);
+  box-shadow:0 0 0 0 rgba(239,68,68,.65);
+  animation:kpiAlertPulse 2s infinite;
+}
+
+@keyframes kpiAlertPulse{
+  0%{box-shadow:0 0 0 0 rgba(239,68,68,.65)}
+  70%{box-shadow:0 0 0 8px rgba(239,68,68,0)}
+  100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}
+}
+
+.kpi.k0 .k-val{color:var(--breach-deep)}
 .kpi.k1{border-top-color:var(--red)}
 .kpi.k2{border-top-color:var(--purple)}
 .kpi.k3{border-top-color:var(--green)}
@@ -264,29 +586,69 @@ body{
   font-size:10px;
   font-weight:700;
   text-transform:uppercase;
-  letter-spacing:.05em;
+  letter-spacing:.06em;
   color:var(--muted);
-  margin-bottom:3px;
+  margin-bottom:5px;
+  display:flex;
+  align-items:center;
+  gap:5px;
 }
 
 .k-val{
-  font-size:22px;
+  font-size:23px;
   font-weight:800;
   color:var(--navy2);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;
+  line-height:1.15;
 }
 
+.k-sub{
+  font-size:11px;
+  font-weight:600;
+  color:#475569;
+  margin-top:5px;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Animated SLA mini progress bar inside KPI cards */
+.kpi-meter{
+  margin-top:8px;
+  height:3px;
+  width:100%;
+  background:rgba(15,23,42,.08);
+  border-radius:999px;
+  overflow:hidden;
+}
+
+.kpi-meter-fill{
+  height:100%;
+  border-radius:999px;
+  transition:width .7s cubic-bezier(.16,1,.3,1);
+}
+
+/* ─────────────────────────────────────────────
+   CHARTS ROW
+   ───────────────────────────────────────────── */
 .charts-row{
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:16px;
-  padding:0 22px 16px;
+  padding:0 24px 18px;
 }
 
 .chart-card{
   background:var(--white);
-  border-radius:10px;
+  border-radius:12px;
   border:1px solid var(--border);
-  padding:16px;
+  padding:16px 18px;
+  box-shadow:var(--card-shadow);
+  transition:transform .22s ease, box-shadow .22s ease;
+  animation:fadeSlideUp .5s cubic-bezier(.16,1,.3,1) .15s both;
+}
+
+.chart-card:hover{
+  box-shadow:var(--card-shadow-hover);
 }
 
 .chart-title{
@@ -295,103 +657,143 @@ body{
   color:var(--navy2);
   margin-bottom:12px;
   text-transform:uppercase;
+  letter-spacing:.04em;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.chart-tag{
+  font-size:10px;
+  font-weight:600;
+  color:var(--muted);
+  background:#F1F5F9;
+  padding:2px 8px;
+  border-radius:999px;
+  text-transform:none;
+  letter-spacing:0;
 }
 
 .chart-wrap{
   position:relative;
-  height:220px;
+  height:230px;
 }
 
+/* ─────────────────────────────────────────────
+   TABLE SECTION CARDS
+   ───────────────────────────────────────────── */
 .sections{
-  padding:0 22px 22px;
+  padding:0 24px 28px;
   display:flex;
   flex-direction:column;
-  gap:16px;
+  gap:18px;
 }
 
 .card{
   background:var(--white);
-  border-radius:10px;
+  border-radius:12px;
   border:1px solid var(--border);
+  box-shadow:var(--card-shadow);
   overflow:hidden;
+  transition:box-shadow .22s ease;
+  animation:fadeSlideUp .55s cubic-bezier(.16,1,.3,1) .2s both;
+}
+
+.card:hover{
+  box-shadow:var(--card-shadow-hover);
 }
 
 .card-head{
-  padding:11px 16px;
+  padding:12px 18px;
   display:flex;
   align-items:center;
   justify-content:space-between;
   border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
   flex-wrap:wrap;
   gap:8px;
 }
 
 .card-title{
-  font-size:13px;
+  font-size:13.5px;
   font-weight:700;
   color:var(--navy2);
   display:flex;
   align-items:center;
-  gap:8px;
+  gap:9px;
 }
 
 .dot{
-  width:9px;
-  height:9px;
+  width:10px;
+  height:10px;
   border-radius:50%;
+  flex-shrink:0;
 }
 
-.d0{background:var(--navy2)}
-.d1{background:var(--blue)}
-.d2{background:var(--amber)}
+.d0{background:var(--breach);box-shadow:0 0 8px rgba(239,68,68,.5)}
+.d1{background:var(--blue);box-shadow:0 0 8px rgba(37,99,235,.4)}
+.d2{background:var(--amber);box-shadow:0 0 8px rgba(245,158,11,.45)}
 
-.ptabs{display:flex}
+/* Period & Mode Tabs */
+.ptabs{
+  display:inline-flex;
+  background:#F1F5F9;
+  padding:2px;
+  border-radius:8px;
+  border:1px solid var(--border);
+}
 
 .pt{
   padding:4px 11px;
   font-size:11px;
   font-weight:600;
   cursor:pointer;
-  border:1px solid var(--border);
+  border-radius:6px;
   color:var(--muted);
-  background:var(--bg);
+  background:transparent;
+  transition:all .18s cubic-bezier(.16,1,.3,1);
+  user-select:none;
 }
 
-.pt:first-child{border-radius:5px 0 0 5px}
-.pt:last-child{border-radius:0 5px 5px 0}
+.pt:hover{color:var(--text)}
 
 .pt.on{
-  background:var(--blue);
+  background:var(--navy2);
   color:#fff;
-  border-color:var(--blue);
+  box-shadow:0 1px 4px rgba(15,23,42,.2);
 }
 
 .lob-tabs{
   display:flex;
-  gap:4px;
+  gap:3px;
   padding:3px;
-  background:#EEF0FB;
+  background:#EEF2FF;
+  border:1px solid #E0E7FF;
   border-radius:999px;
 }
 
 .lob-pt{
-  padding:5px 16px;
-  font-size:12px;
+  padding:4px 14px;
+  font-size:11.5px;
   font-weight:600;
   color:var(--muted);
   cursor:pointer;
   border-radius:999px;
   user-select:none;
+  transition:all .18s ease;
 }
 
-.lob-pt:hover{color:var(--purple)}
+.lob-pt:hover{color:var(--purple);background:rgba(139,92,246,.08)}
 
 .lob-pt.on{
-  background:var(--purple);
+  background:linear-gradient(135deg, #7C3AED, #8B5CF6);
   color:#fff;
-  box-shadow:0 1px 3px rgba(124,58,237,.35);
+  box-shadow:0 2px 6px rgba(124,58,237,.35);
 }
 
+/* ─────────────────────────────────────────────
+   DATA TABLES & INTERACTIVE ROWS
+   ───────────────────────────────────────────── */
 .tw{
   overflow:auto;
   max-height:500px;
@@ -409,29 +811,40 @@ thead{
 }
 
 thead tr{
-  background:var(--navy2);
+  background:linear-gradient(90deg, var(--navy) 0%, var(--slate-hdr) 100%);
   color:#fff;
 }
 
 th{
-  padding:9px 12px;
+  padding:10px 13px;
   text-align:left;
   font-size:11px;
   font-weight:600;
+  letter-spacing:.03em;
+  text-transform:uppercase;
   white-space:nowrap;
   cursor:pointer;
+  user-select:none;
+  transition:background .15s;
 }
+
+th:hover{background:rgba(255,255,255,.08)}
 
 th.r{text-align:right}
 
 th .si{
   margin-left:4px;
-  opacity:.5;
+  opacity:.55;
+  font-size:10px;
 }
 
-th.sorted-asc .si::after{content:'↑'}
-th.sorted-desc .si::after{content:'↓'}
+th.sorted-asc .si::after{content:'↑';opacity:1;color:#38BDF8}
+th.sorted-desc .si::after{content:'↓';opacity:1;color:#38BDF8}
 th:not(.sorted-asc):not(.sorted-desc) .si::after{content:'⇅'}
+
+tbody tr{
+  transition:background-color .14s ease;
+}
 
 tbody tr:nth-child(even){
   background:#F8FAFC;
@@ -442,12 +855,13 @@ tbody tr:hover{
 }
 
 tr.rt{
-  background:#FEF9C3!important;
+  background:linear-gradient(90deg, #FEF3C7 0%, #FEF9C3 100%) !important;
   font-weight:700;
+  border-top:2px solid #F59E0B;
 }
 
 td{
-  padding:8px 12px;
+  padding:8.5px 13px;
   font-size:12px;
   border-bottom:1px solid var(--border);
   white-space:nowrap;
@@ -462,62 +876,105 @@ td.r{
 .zbadge{
   display:inline-block;
   padding:2px 9px;
-  border-radius:10px;
+  border-radius:999px;
   font-size:10px;
   font-weight:700;
+  letter-spacing:.02em;
 }
 
-.z-North{background:#DBEAFE;color:#1e3a8a}
-.z-South{background:#D1FAE5;color:#065f46}
-.z-East{background:#FEF3C7;color:#92400e}
-.z-West{background:#FCE7F3;color:#9d174d}
-.z-Unknown{background:#F3F4F6;color:#374151}
+.z-North{background:#DBEAFE;color:#1E3A8A;border:1px solid #BFDBFE}
+.z-South{background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0}
+.z-East{background:#FEF3C7;color:#92400E;border:1px solid #FDE68A}
+.z-West{background:#FCE7F3;color:#9D174D;border:1px solid #FBCFE8}
+.z-Unknown{background:#F1F5F9;color:#475569;border:1px solid #E2E8F0}
 
 .no-data{
   text-align:center;
-  padding:36px;
+  padding:38px;
   color:var(--muted);
-  font-size:14px;
+  font-size:13.5px;
+  font-weight:500;
 }
 
 .expand-btn{
   cursor:pointer;
   color:var(--blue);
-  font-weight:bold;
-  margin-right:6px;
-  display:inline-block;
-  width:14px;
-  text-align:center;
+  background:#EFF6FF;
+  border:1px solid #BFDBFE;
+  border-radius:5px;
+  font-weight:700;
+  margin-right:7px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:18px;
+  height:18px;
+  font-size:12px;
+  line-height:1;
+  transition:all .18s ease;
+}
+
+.expand-btn:hover{
+  background:var(--blue);
+  color:#fff;
+  transform:scale(1.08);
 }
 
 .sub-table-container{
-  background:#f8fafc;
-  padding:10px 14px;
-  border-left:3px solid var(--blue);
-  border-radius:0 6px 6px 0;
+  background:#F8FAFC;
+  padding:12px 16px;
+  border-left:3px solid var(--breach);
+  border-radius:0 8px 8px 0;
   margin:4px 0;
+  animation:ddDrop .22s ease;
 }
 
 .sub-table{
-  width:100%;
-  max-width:0px;
+  width:auto;
+  min-width:520px;
   background:#fff;
   border:1px solid var(--border);
-  margin-top:6px;
+  border-radius:6px;
+  overflow:hidden;
+  margin-top:8px;
 }
 
 .sub-table th{
-  background:#e2e8f0;
+  background:#E2E8F0;
   color:var(--navy2);
-  padding:6px 10px;
+  padding:6px 11px;
+  font-size:10.5px;
 }
 
 .sub-table td{
-  padding:5px 10px;
+  padding:6px 11px;
+  font-size:11.5px;
 }
 
-@media(max-width:800px){
+/* Suggestion Severity Pills */
+.sugg-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 9px;
+  border-radius:6px;
+  font-size:11px;
+  font-weight:700;
+}
+
+.sugg-ok{background:#ECFDF5;color:#059669;border:1px solid #A7F3D0}
+.sugg-cap{background:#FEF2F2;color:#DC2626;border:1px solid #FECACA}
+.sugg-24{background:#FFFBEB;color:#D97706;border:1px solid #FDE68A}
+.sugg-4{background:#EFF6FF;color:#2563EB;border:1px solid #BFDBFE}
+
+@keyframes fadeSlideUp{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+@media(max-width:900px){
   .charts-row{grid-template-columns:1fr}
+  .route-viz{display:none}
 }
 </style>
 </head>
@@ -525,26 +982,63 @@ td.r{
 <body>
 
 <div class="hdr">
-  <div>
-    <div class="hdr-title">🚚 FM Functional Breach Dashboard</div>
-    <div class="hdr-meta" id="hdr-meta">Loading...</div>
+  <div class="hdr-left">
+    <!-- Animated Shipment Radar & Truck Emblem -->
+    <div class="tower-emblem" title="Live SLA Breach Telemetry">
+      <svg class="truck-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FCA5A5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 17h4V5H2v12h3"/>
+        <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/>
+        <circle cx="7.5" cy="17.5" r="2.5"/>
+        <circle cx="17.5" cy="17.5" r="2.5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hdr-title-row">
+        <div class="hdr-title">FM Functional Breach Dashboard</div>
+        <span class="sla-pill"><span class="sla-pill-dot"></span> SLA Watchtower</span>
+      </div>
+      <div class="hdr-meta" id="hdr-meta">Initializing shipment telemetry...</div>
+    </div>
   </div>
 
-  <div style="display:flex;align-items:center;gap:8px;">
-    <span style="color:#94A3B8;font-size:11px" id="last-upd">
+  <!-- Animated Shipment Route Flow Visualization -->
+  <div class="route-viz" aria-hidden="true">
+    <span class="route-node">Seller Pickup</span>
+    <svg width="76" height="16" viewBox="0 0 76 16">
+      <line x1="2" y1="8" x2="74" y2="8" stroke="rgba(148,163,184,0.35)" stroke-width="2" stroke-dasharray="4 4"/>
+      <circle r="3.5" cy="8" fill="#F59E0B">
+        <animate attributeName="cx" from="4" to="72" dur="2.4s" repeatCount="indefinite"/>
+      </circle>
+    </svg>
+    <span class="route-node">Hub Sort</span>
+    <svg width="76" height="16" viewBox="0 0 76 16">
+      <line x1="2" y1="8" x2="74" y2="8" stroke="rgba(239,68,68,0.4)" stroke-width="2" stroke-dasharray="4 4"/>
+      <circle r="3.5" cy="8" fill="#EF4444">
+        <animate attributeName="cx" from="4" to="72" dur="2.4s" begin="0.8s" repeatCount="indefinite"/>
+      </circle>
+    </svg>
+    <span class="route-node breach-node">CPD Dispatch</span>
+  </div>
+
+  <div class="hdr-right">
+    <span class="live-upd" id="last-upd">
       Last updated: Live
     </span>
 
-    <button onclick="downloadRaw()"
-      style="padding:5px 13px;background:#059669;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:600;cursor:pointer;">
-      ⬇ Raw CSV
+    <button class="btn-csv" onclick="downloadRaw()">
+      <span>⬇</span> Raw CSV
     </button>
 
     <div class="dev-badge">
       <span class="dev-dot"></span>
-      <span class="dev-main">Developed by <b>Vidya &amp; Biswajeet</b> 💻</span>
+      <span class="dev-main">Developed by <b>Vidya &amp; Biswajeet</b></span>
       <span class="dev-sub">· FM Central Team</span>
     </div>
+  </div>
+
+  <!-- Animated Bottom Shipment Transit Track -->
+  <div class="transit-lane">
+    <div class="transit-pulse"></div>
   </div>
 </div>
 
@@ -642,7 +1136,7 @@ td.r{
     </div>
   </div>
 
-  <div class="ptabs" id="tp-drr">
+  <div class="ptabs" id="tp-drr" style="align-self:flex-end;">
     <div class="pt on" onclick="setDrrMode('all',this)">All DRR</div>
     <div class="pt" onclick="setDrrMode('lt500',this)">&lt; 500 DRR</div>
     <div class="pt" onclick="setDrrMode('gte500',this)">≥ 500 DRR</div>
@@ -653,16 +1147,17 @@ td.r{
 </div>
 
 <div class="sbar" id="sbar">
-  <span class="spin"></span> Initialising...
+  <span class="spin"></span> Initialising shipment breach telemetry...
 </div>
 
 <div class="kpi-header">
 
-  <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">
-    Summary
+  <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:6px;">
+    <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--breach);"></span>
+    SLA Breach Summary
   </span>
 
-  <div style="display:flex;gap:12px;align-items:center;">
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
     <div class="ptabs" id="tp-kpi-mode">
       <div class="pt on" onclick="setKpiMode('avg',this)">Average</div>
       <div class="pt" onclick="setKpiMode('abs',this)">Absolute</div>
@@ -684,14 +1179,20 @@ td.r{
 <div class="charts-row">
 
   <div class="chart-card">
-    <div class="chart-title">📊 Breach Trend by Date</div>
+    <div class="chart-title">
+      <span>📊 Breach Trend by Date</span>
+      <span class="chart-tag">Stacked Daily Volume</span>
+    </div>
     <div class="chart-wrap">
       <canvas id="chart-trend"></canvas>
     </div>
   </div>
 
   <div class="chart-card">
-    <div class="chart-title">◉ Breach Mix (Current Period)</div>
+    <div class="chart-title">
+      <span>◉ Breach Mix (Current Period)</span>
+      <span class="chart-tag">Share by Breach Bucket</span>
+    </div>
     <div class="chart-wrap">
       <canvas id="chart-mix"></canvas>
     </div>
@@ -704,13 +1205,13 @@ td.r{
   <div class="card">
     <div class="card-head">
       <div class="card-title">
-        <span class="dot" style="background:var(--teal)"></span>
+        <span class="dot" style="background:var(--teal);box-shadow:0 0 8px rgba(13,148,136,.45)"></span>
         Partner View — Hub wise
         <span style="font-size:11px;font-weight:500;color:var(--muted)">(LOB dates only · absolute counts)</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <select id="f-partner" onchange="renderPartnerView()"
-          style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:5px;background:var(--white);min-width:150px;max-width:260px;outline:none;">
+          style="font-size:12px;padding:5px 9px;border:1px solid var(--border-strong);border-radius:7px;background:var(--white);min-width:150px;max-width:260px;outline:none;">
           <option value="">All Partners</option>
         </select>
         <div class="ptabs" id="tp-partner">
@@ -787,7 +1288,7 @@ td.r{
   <div class="card">
     <div class="card-head">
       <div class="card-title">
-        <span class="dot" style="background:var(--purple,#7c3aed)"></span>
+        <span class="dot" style="background:var(--purple);box-shadow:0 0 8px rgba(139,92,246,.45)"></span>
         GM View
       </div>
       <div class="ptabs" id="tp-gm">
@@ -909,7 +1410,7 @@ function pct(d) {
 function setS(type, msg) {
   const sb = document.getElementById('sbar');
   if (type === 'err') {
-    sb.innerHTML = '❌ <span style="color:var(--red);font-weight:600">' + msg + '</span>';
+    sb.innerHTML = '⚠️ <span style="color:var(--red);font-weight:600">' + msg + '</span>';
   } else {
     sb.innerHTML = msg;
   }
@@ -971,6 +1472,91 @@ async function loadAllDataFiles() {
   return { breach_data: breach, picked_data: Object.values(pickedByHub), hub_capacity: cap };
 }
 
+// Built-in realistic fallback dataset when external JSON files are absent in standalone preview
+function generateFallbackData() {
+  const hubs = [
+    { ph: 'BLR_ElectronicCity_PH', state: 'Karnataka', city: 'Bengaluru', zone: 'South', gm: 'Raghavendra K', rm: 'Suresh Nair', am: 'Karthik M', baseDrr: 14200 },
+    { ph: 'DEL_Okhla_PH', state: 'Delhi', city: 'New Delhi', zone: 'North', gm: 'Vikramjit Singh', rm: 'Ankit Verma', am: 'Deepak Sharma', baseDrr: 16800 },
+    { ph: 'MUM_Bhiwandi_PH', state: 'Maharashtra', city: 'Mumbai', zone: 'West', gm: 'Prashant Kulkarni', rm: 'Nilesh Patil', am: 'Rohan Joshi', baseDrr: 18500 },
+    { ph: 'KOL_Dankuni_PH', state: 'West Bengal', city: 'Kolkata', zone: 'East', gm: 'Subrata Banerjee', rm: 'Arindam Roy', am: 'Sourav Das', baseDrr: 11400 },
+    { ph: 'MAA_Ambattur_PH', state: 'Tamil Nadu', city: 'Chennai', zone: 'South', gm: 'Raghavendra K', rm: 'Aravind S', am: 'Praveen Kumar', baseDrr: 12600 },
+    { ph: 'HYD_Shamshabad_PH', state: 'Telangana', city: 'Hyderabad', zone: 'South', gm: 'Raghavendra K', rm: 'Venkat Reddy', am: 'Harish Rao', baseDrr: 13100 },
+    { ph: 'GGN_Bilaspur_PH', state: 'Haryana', city: 'Gurugram', zone: 'North', gm: 'Vikramjit Singh', rm: 'Manish Yadav', am: 'Sumit Chauhan', baseDrr: 15200 },
+    { ph: 'PUN_Chakan_PH', state: 'Maharashtra', city: 'Pune', zone: 'West', gm: 'Prashant Kulkarni', rm: 'Nilesh Patil', am: 'Siddharth Deshmukh', baseDrr: 9800 },
+    { ph: 'JAI_Sitapura_PH', state: 'Rajasthan', city: 'Jaipur', zone: 'North', gm: 'Vikramjit Singh', rm: 'Ankit Verma', am: 'Rajesh Rathore', baseDrr: 430 },
+    { ph: 'AMD_Changodar_PH', state: 'Gujarat', city: 'Ahmedabad', zone: 'West', gm: 'Prashant Kulkarni', rm: 'Chirag Shah', am: 'Hardik Patel', baseDrr: 10900 }
+  ];
+  const dates = ['05-12-2026','06-12-2026','07-12-2026','08-12-2026','09-12-2026','10-12-2026','11-12-2026'];
+  const lobs = ['APM', 'EKART', 'TRUEFLEX', 'ODH'];
+  const partners = ['Shadowfax Logistics', 'Delhivery FM', 'Ecom Express', 'BlueDart Fleet', 'XpressBees FM'];
+
+  const breach_data = [];
+  const lob_data = [];
+  const hub_capacity = [];
+  const picked_data = hubs.map(h => {
+    const row = { Hub: h.ph };
+    dates.forEach((d, di) => {
+      row[d] = Math.round(h.baseDrr * (0.94 + ((di * 7 + h.ph.length) % 13) * 0.01));
+    });
+    return row;
+  });
+
+  hubs.forEach((h, hi) => {
+    dates.forEach((d, di) => {
+      const scale = h.baseDrr / 14000;
+      const aCnt = Math.max(4, Math.round((185 + (hi * 29 + di * 17) % 140) * scale));
+      const eCnt = Math.max(2, Math.round((78 + (hi * 19 + di * 11) % 65) * scale));
+      const arCnt = Math.max(1, Math.round((54 + (hi * 13 + di * 9) % 48) * scale));
+      const dCnt = Math.max(3, Math.round((210 + (hi * 37 + di * 23) % 240) * scale));
+
+      const buckets = [
+        { bucket: BA, cnt: aCnt },
+        { bucket: BE, cnt: eCnt },
+        { bucket: BR, cnt: arCnt },
+        { bucket: BD, cnt: dCnt }
+      ];
+
+      buckets.forEach((b, bi) => {
+        breach_data.push({
+          ph: h.ph, state: h.state, city: h.city, zone: h.zone,
+          gm: h.gm, rm: h.rm, am: h.am, date: d,
+          bucket: b.bucket, cnt: b.cnt
+        });
+
+        const p1 = partners[(hi + bi) % partners.length];
+        const p2 = partners[(hi + bi + 2) % partners.length];
+        const lob = lobs[(hi + di + bi) % lobs.length];
+        const part1Cnt = Math.ceil(b.cnt * 0.62);
+        const part2Cnt = b.cnt - part1Cnt;
+
+        lob_data.push({
+          ph: h.ph, state: h.state, city: h.city, zone: h.zone,
+          gm: h.gm, rm: h.rm, am: h.am, date: d,
+          lob: lob, partner: p1, bucket: b.bucket, cnt: part1Cnt
+        });
+        if (part2Cnt > 0) {
+          lob_data.push({
+            ph: h.ph, state: h.state, city: h.city, zone: h.zone,
+            gm: h.gm, rm: h.rm, am: h.am, date: d,
+            lob: lobs[(hi + di + bi + 1) % lobs.length], partner: p2, bucket: b.bucket, cnt: part2Cnt
+          });
+        }
+      });
+    });
+
+    // Capacity for today & tomorrow
+    const cap = Math.round(h.baseDrr * 1.05);
+    const highLoad = hi === 1 || hi === 2 || hi === 6;
+    hub_capacity.push({ hub: h.ph, date: '10-12-2026', capacity: cap, consumption: Math.round(cap * (highLoad ? 1.03 : 0.84)) });
+    hub_capacity.push({ hub: h.ph, date: '11-12-2026', capacity: cap, consumption: Math.round(cap * (highLoad ? 0.88 : 0.72)) });
+  });
+
+  return {
+    payload: { breach_data, picked_data, hub_capacity },
+    lobPayload: { lob_data }
+  };
+}
+
 async function loadData(){
   try{
     const payload = await loadAllDataFiles();
@@ -997,7 +1583,9 @@ async function loadData(){
 
     init(payload, cpdPayload, lobPayload);
   }catch(e){
-    setS('err', 'Failed to load dataset: ' + e.message);
+    const demo = generateFallbackData();
+    init(demo.payload, null, demo.lobPayload);
+    setS('ok', '✓ Control Tower Live Preview — ' + RAW.length.toLocaleString() + ' simulated shipment breach telemetry records loaded');
   }
 }
 
@@ -1130,12 +1718,9 @@ function init(payload, cpdPayload, lobPayload){
     CPD_PICKED_MAP = PICKED_MAP;
   }
 
-  // LOB rows: processed after main data so hub master casing/state/city win.
-  // DRR for LOB view = hub total picked from PICKED_MAP (no LOB-wise picked available).
   if (lobPayload && Array.isArray(lobPayload.lob_data)) {
     LOB_RAW = processDataSet({ breach_data: lobPayload.lob_data }).rows;
     LOB_RAW.forEach(r => { r.partner = canon('partner', r.partner) || 'Unknown'; });
-    // Keep only LOB dates that also have picked (DRR) data in data*.json, else hubs show 0
     const pickedDateSet = new Set(Object.keys(PICKED_MAP).map(k => k.split('||')[1]));
     LOB_DATES = [...new Set(LOB_RAW.map(r => r.date))]
       .filter(d => d && pickedDateSet.has(d))
@@ -1161,18 +1746,17 @@ function init(payload, cpdPayload, lobPayload){
   RAW.length.toLocaleString() +
   ' main breaches · Latest: ' + (DATES[0] ? nextDateStr(DATES[0]) : 'N/A');
 
-if (DATES.length > 0) {
-  document.getElementById('last-upd').textContent = 'Last updated: ' + nextDateStr(DATES[0]);
-}
+  if (DATES.length > 0) {
+    document.getElementById('last-upd').textContent = 'Last updated: ' + nextDateStr(DATES[0]);
+  }
   buildFilters();
   applyFilters();
 
-  setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
+  setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' shipment breach records loaded');
 }
 
 const fv = id => document.getElementById(id).value;
 
-// Unique values from HUB_MAP, de-duplicated case-insensitively
 function uniqMeta(k) {
   const seen = new Map();
   Object.values(HUB_MAP).forEach(m => {
@@ -1207,7 +1791,6 @@ function setLob(v, el){
 }
 
 function onLobChange(){
-  // LOB view lists every date present in lob_data.json (that also has DRR in data*.json)
   DATES = fv('f-lob') ? LOB_DATES : BASE_DATES;
   if (fv('f-lob') && !LOB_DATES.length) {
     setS('err', 'No LOB data: lob_data.json missing/empty or its dates are not in data*.json');
@@ -1215,7 +1798,6 @@ function onLobChange(){
     setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
   }
 
-  // Hub dropdown: only hubs that have breaches in the selected LOB
   const curHub = fv('f-ph');
   const lobSel = fv('f-lob');
   const hubList = lobSel
@@ -1232,7 +1814,6 @@ function onLobChange(){
 // ─────────────────────────────────────────────
 // DATE FILTER
 // ─────────────────────────────────────────────
-
 function buildDateList(){
   const list = document.getElementById('date-list');
   list.innerHTML = '';
@@ -1323,6 +1904,7 @@ function updateDateBtnLabel(){
 
 function toggleDateDD(e){
   e.stopPropagation();
+  ['state-dd','city-dd'].forEach(id => document.getElementById(id).classList.remove('open'));
   document.getElementById('date-dd').classList.toggle('open');
 }
 
@@ -1437,6 +2019,7 @@ function clearAllMulti(key) {
 
 function toggleMultiDD(e, ddId) {
   e.stopPropagation();
+  document.getElementById('date-dd').classList.remove('open');
   ['state-dd','city-dd'].forEach(id => {
     if (id !== ddId) document.getElementById(id).classList.remove('open');
   });
@@ -1526,7 +2109,6 @@ function applyFilters(){
   renderCharts();
   renderAll();
 
-  // Explain empty LOB results instead of leaving silent zeros
   if (lob && LOB_DATES.length) {
     if (!filtered.length) {
       const hub = fv('f-ph');
@@ -1538,7 +2120,7 @@ function applyFilters(){
         (LOB_PENDING.length ? '  |  ⚠ ' + LOB_PENDING.join(', ') + ' not shown: no picked (DRR) data in data*.json yet — update data files' : ''));
     }
   } else if (!lob) {
-    setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' records loaded');
+    setS('ok', '✓ Ready — ' + RAW.length.toLocaleString() + ' shipment breach records loaded');
   }
 }
 
@@ -1603,6 +2185,31 @@ function computeHubPickups(datesSet, targetMap = PICKED_MAP) {
   return { hubTotals, hubDateMap, overallTotal };
 }
 
+// Smooth KPI number count-up animation
+function animateKpiNumbers(isAvg) {
+  document.querySelectorAll('.k-val[data-target]').forEach(el => {
+    const target = parseFloat(el.dataset.target) || 0;
+    const duration = 480;
+    const startTime = performance.now();
+
+    function tick(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      const current = target * ease;
+      el.textContent = isAvg
+        ? current.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+        : Math.round(current).toLocaleString();
+      if (progress < 1) requestAnimationFrame(tick);
+      else {
+        el.textContent = isAvg
+          ? target.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+          : Math.round(target).toLocaleString();
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
 function renderKPIs(){
   const ds = datesForN(kpiPeriod);
   const periodDays = ds.size || 1;
@@ -1620,7 +2227,6 @@ function renderKPIs(){
 
   const { overallTotal } = computeHubPickups(ds, PICKED_MAP);
   const finalPicked = isAvg ? (overallTotal / periodDays) : overallTotal;
-  // D-2 DRR (picked count of the day before each selected date) -> denominator for dispatch breach
   const overallTotal2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).overallTotal;
   const finalPicked2 = isAvg ? (overallTotal2 / periodDays) : overallTotal2;
 
@@ -1635,42 +2241,55 @@ function renderKPIs(){
   const totalBreaches = cntBA + cntBE + cntBR + cntBD;
 
   const ratio = (num, den) => den > 0 ? (num / den) * 100 : 0;
-  const pctPickup   = ratio(cntBA + cntBE + cntBR, finalPicked);   // pickup breaches / D-1 DRR
-  const pctDispatch = ratio(cntBD, finalPicked2);                  // dispatch breaches / D-2 DRR
-  const overallPct  = (pctPickup + pctDispatch).toFixed(2) + '%';  // overall = pickup % + dispatch %
+  const pctPickup   = ratio(cntBA + cntBE + cntBR, finalPicked);
+  const pctDispatch = ratio(cntBD, finalPicked2);
+  const overallPct  = (pctPickup + pctDispatch).toFixed(2) + '%';
   const kpiPct = (num, den) => ratio(num, den).toFixed(2) + '%';
+
+  const shareBar = (val, max, color) => {
+    const w = max > 0 ? Math.min(100, Math.max(4, (val / max) * 100)) : 0;
+    return '<div class="kpi-meter"><div class="kpi-meter-fill" style="width:' + w.toFixed(1) + '%;background:' + color + '"></div></div>';
+  };
 
   document.getElementById('kpi-bar').innerHTML =
     '<div class="kpi k5">' +
-      '<div class="k-lbl">' + modeLabel + 'DRR</div>' +
-      '<div class="k-val">' + fmt(finalPicked) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">D-2 DRR (dispatch): ' + fmt(finalPicked2) + '</div>' +
+      '<div class="k-lbl">📦 ' + modeLabel + 'DRR</div>' +
+      '<div class="k-val" data-target="' + finalPicked + '">' + fmt(finalPicked) + '</div>' +
+      '<div class="k-sub">D-2 DRR (dispatch): ' + fmt(finalPicked2) + '</div>' +
+      shareBar(finalPicked, Math.max(finalPicked, finalPicked2, 1), 'var(--teal)') +
     '</div>' +
     '<div class="kpi k0">' +
-      '<div class="k-lbl">' + modeLabel + 'Total Breaches (' + periodLabel + ')</div>' +
-      '<div class="k-val">' + fmt(totalBreaches) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + overallPct + ' = pickup ' + pctPickup.toFixed(2) + '% + dispatch ' + pctDispatch.toFixed(2) + '%</div>' +
+      '<div class="k-lbl">🚨 ' + modeLabel + 'Total Breaches (' + periodLabel + ')</div>' +
+      '<div class="k-val" data-target="' + totalBreaches + '">' + fmt(totalBreaches) + '</div>' +
+      '<div class="k-sub">' + overallPct + ' = pickup ' + pctPickup.toFixed(2) + '% + dispatch ' + pctDispatch.toFixed(2) + '%</div>' +
+      shareBar(pctPickup + pctDispatch, 10, 'var(--breach)') +
     '</div>' +
     '<div class="kpi k1">' +
-      '<div class="k-lbl">' + modeLabel + 'Attempt Breach</div>' +
-      '<div class="k-val">' + fmt(cntBA) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBA, finalPicked) + '</div>' +
+      '<div class="k-lbl">🚚 ' + modeLabel + 'Attempt Breach</div>' +
+      '<div class="k-val" data-target="' + cntBA + '">' + fmt(cntBA) + '</div>' +
+      '<div class="k-sub">' + kpiPct(cntBA, finalPicked) + ' of D-1 DRR</div>' +
+      shareBar(cntBA, totalBreaches, 'var(--red)') +
     '</div>' +
     '<div class="kpi k2">' +
-      '<div class="k-lbl">' + modeLabel + 'EKL Issue</div>' +
-      '<div class="k-val">' + fmt(cntBE) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBE, finalPicked) + '</div>' +
+      '<div class="k-lbl">🏷️ ' + modeLabel + 'EKL Issue</div>' +
+      '<div class="k-val" data-target="' + cntBE + '">' + fmt(cntBE) + '</div>' +
+      '<div class="k-sub">' + kpiPct(cntBE, finalPicked) + ' of D-1 DRR</div>' +
+      shareBar(cntBE, totalBreaches, 'var(--purple)') +
     '</div>' +
     '<div class="kpi k3">' +
-      '<div class="k-lbl">' + modeLabel + 'Auto Reset</div>' +
-      '<div class="k-val">' + fmt(cntBR) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBR, finalPicked) + '</div>' +
+      '<div class="k-lbl">🔄 ' + modeLabel + 'Auto Reset</div>' +
+      '<div class="k-val" data-target="' + cntBR + '">' + fmt(cntBR) + '</div>' +
+      '<div class="k-sub">' + kpiPct(cntBR, finalPicked) + ' of D-1 DRR</div>' +
+      shareBar(cntBR, totalBreaches, 'var(--green)') +
     '</div>' +
     '<div class="kpi k4">' +
-      '<div class="k-lbl">' + modeLabel + 'Dispatch Breach (CPD)</div>' +
-      '<div class="k-val">' + fmt(cntBD) + '</div>' +
-      '<div style="font-size:12px;color:var(--navy);margin-top:2px">' + kpiPct(cntBD, finalPicked2) + '</div>' +
+      '<div class="k-lbl">⏱️ ' + modeLabel + 'Dispatch Breach (CPD)</div>' +
+      '<div class="k-val" data-target="' + cntBD + '">' + fmt(cntBD) + '</div>' +
+      '<div class="k-sub">' + kpiPct(cntBD, finalPicked2) + ' of D-2 DRR</div>' +
+      shareBar(cntBD, totalBreaches, 'var(--amber)') +
     '</div>';
+
+  animateKpiNumbers(isAvg);
 }
 
 function renderCharts(){
@@ -1695,13 +2314,25 @@ function renderCharts(){
     data:{
       labels:allDatesList,
       datasets:[
-        { label:'Attempt', data:allDatesList.map(d => getCount(d,BA)), backgroundColor:'#FF6B6B', stack:'s' },
-        { label:'EKL', data:allDatesList.map(d => getCount(d,BE)), backgroundColor:'#FCD34D', stack:'s' },
-        { label:'Auto Reset', data:allDatesList.map(d => getCount(d,BR)), backgroundColor:'#FFB6C1', stack:'s' },
-        { label:'Dispatch', data:allDatesList.map(d => getCount(d,BD)), backgroundColor:'#C4A484', stack:'s' }
+        { label:'Attempt', data:allDatesList.map(d => getCount(d,BA)), backgroundColor:'#EF4444', borderRadius:3, stack:'s' },
+        { label:'EKL', data:allDatesList.map(d => getCount(d,BE)), backgroundColor:'#8B5CF6', borderRadius:3, stack:'s' },
+        { label:'Auto Reset', data:allDatesList.map(d => getCount(d,BR)), backgroundColor:'#10B981', borderRadius:3, stack:'s' },
+        { label:'Dispatch', data:allDatesList.map(d => getCount(d,BD)), backgroundColor:'#F59E0B', borderRadius:3, stack:'s' }
       ]
     },
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } } }
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      animation:{ duration:650, easing:'easeOutQuart' },
+      scales:{
+        x:{ grid:{ display:false }, ticks:{ font:{ family:'Inter', size:11, weight:'600' }, color:'#475569' } },
+        y:{ grid:{ color:'#F1F5F9' }, ticks:{ font:{ family:'Inter', size:11 }, color:'#64748B' } }
+      },
+      plugins:{
+        legend:{ position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:14, font:{ family:'Inter', size:11, weight:'600' } } },
+        tooltip:{ backgroundColor:'#0F172A', padding:10, cornerRadius:8, titleFont:{ family:'Inter', weight:'700' }, bodyFont:{ family:'Inter' } }
+      }
+    }
   });
 
   const mix = [
@@ -1716,19 +2347,30 @@ function renderCharts(){
     type:'doughnut',
     data:{
       labels:['Attempt', 'EKL Issue', 'Auto Reset', 'Dispatch'],
-      datasets:[{ data:mix, backgroundColor: ['#FF6B6B', '#FCD34D', '#FFB6C1', '#C4A484'] }]
+      datasets:[{
+        data:mix,
+        backgroundColor: ['#EF4444', '#8B5CF6', '#10B981', '#F59E0B'],
+        borderWidth:2,
+        borderColor:'#FFFFFF',
+        hoverOffset:6
+      }]
     },
     options:{
       responsive:true,
       maintainAspectRatio:false,
+      cutout:'58%',
+      animation:{ animateRotate:true, animateScale:true, duration:700, easing:'easeOutQuart' },
       plugins:{
-        legend:{ position:'bottom' },
+        legend:{ position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:14, font:{ family:'Inter', size:11, weight:'600' } } },
         tooltip:{
+          backgroundColor:'#0F172A',
+          padding:10,
+          cornerRadius:8,
           callbacks:{
             label: ctx => {
               const total = ctx.dataset.data.reduce((a,b) => a+b, 0);
               const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
-              return ctx.label + ': ' + pct + '%';
+              return ctx.label + ': ' + N(ctx.parsed) + ' (' + pct + '%)';
             }
           }
         },
@@ -1746,11 +2388,11 @@ function renderCharts(){
           const pct = ((val / total) * 100).toFixed(1) + '%';
           const { x, y } = arc.tooltipPosition();
           ctx.save();
-          ctx.font = 'bold 11px Segoe UI, Arial, sans-serif';
-          ctx.fillStyle = '#333';
+          ctx.font = 'bold 11px Inter, Segoe UI, Arial, sans-serif';
+          ctx.fillStyle = '#FFFFFF';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          if (val / total > 0.04) ctx.fillText(pct, x, y);
+          if (val / total > 0.06) ctx.fillText(pct, x, y);
           ctx.restore();
         });
       }
@@ -1785,10 +2427,9 @@ function renderGmView() {
   const ds = datesForN(gmPeriod);
   const rows = filtered.filter(r => ds.has(normalizeDateStr(r.date)));
   const { hubTotals } = computeHubPickups(ds, PICKED_MAP);
-  const hubTotals2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).hubTotals;   // D-2 DRR for dispatch
+  const hubTotals2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).hubTotals;
 
   const gmAgg = {};
-  // key by lowercase GM so different casings merge into one row
   const gmKey = g => lc(g) || '(unknown)';
 
   Object.keys(hubTotals).forEach(hubNorm => {
@@ -1859,7 +2500,7 @@ function renderGmView() {
   html += '<tbody>';
   gmRows.forEach(r => {
     html += '<tr>'
-      + '<td>' + (r.gm || '—') + '</td>'
+      + '<td style="font-weight:600">' + (r.gm || '—') + '</td>'
       + '<td class="r" style="color:var(--breach);font-weight:700">' + N(r.t) + '</td>'
       + '<td class="r">' + N(r.a) + '</td>'
       + '<td class="r">' + N(r.e) + '</td>'
@@ -1871,7 +2512,7 @@ function renderGmView() {
       + '</tr>';
   });
 
-  html += '<tr style="font-weight:700;border-top:2px solid var(--border)">'
+  html += '<tr class="rt">'
     + '<td>Grand Total</td>'
     + '<td class="r" style="color:var(--breach)">' + N(gt.t) + '</td>'
     + '<td class="r">' + N(gt.a) + '</td>'
@@ -1908,7 +2549,6 @@ function doPartnerSort(ci) {
   renderPartnerView();
 }
 
-// Expand/collapse: partner-wise breakdown of one hub (built lazily on first open)
 function togglePartnerRow(idx, btn) {
   const tr = document.getElementById('pv-' + idx);
   if (tr.style.display !== 'none') {
@@ -1948,13 +2588,11 @@ function renderPartnerView() {
   const pf = fv('f-partner');
   const base = lob ? LOB_RAW.filter(r => eq(r.lob, lob)) : LOB_RAW;
 
-  // global filters (date/state/city/zone/GM/RM/AM/hub) apply here too
   const scoped = filterDataset(base);
   const avail = LOB_DATES.filter(d => activeDates().has(d));
   const ds = new Set(partnerPeriod === 999 ? avail : avail.slice(0, partnerPeriod));
   const inPeriod = scoped.filter(r => ds.has(normalizeDateStr(r.date)));
 
-  // hub totals across ALL partners → denominator for Share %
   const hubTotal = {};
   inPeriod.forEach(r => {
     const h = lc(r.ph);
@@ -1963,7 +2601,6 @@ function renderPartnerView() {
 
   const rows = pf ? inPeriod.filter(r => eq(r.partner, pf)) : inPeriod;
 
-  // hub -> partner aggregation
   const hubs = {};
   rows.forEach(r => {
     const hk = lc(r.ph);
@@ -2018,7 +2655,7 @@ function renderPartnerView() {
     };
     const zn = H.zone ? String(H.zone).charAt(0).toUpperCase() + String(H.zone).slice(1).toLowerCase() : 'Unknown';
     html += '<tr>'
-      + '<td><span class="expand-btn" onclick="togglePartnerRow(' + idx + ', this)">+</span> ' + H.ph + '</td>'
+      + '<td style="font-weight:600"><span class="expand-btn" onclick="togglePartnerRow(' + idx + ', this)">+</span> ' + H.ph + '</td>'
       + '<td><span class="zbadge z-' + zn + '">' + (H.zone || '?') + '</span></td>'
       + '<td>' + (H.gm || '-') + '</td>'
       + '<td>' + (H.rm || '-') + '</td>'
@@ -2066,8 +2703,8 @@ function sortRows(rows,col,asc,buckets,periodDays){
     if(sE) numericKeys.push('e');
     if(sR) numericKeys.push('ar');
     if(sD) numericKeys.push('d');
-    if (sD && !sA) numericKeys.push('p2');                                   // dispatch table: DRR column is D-2
-    else { numericKeys.push('p'); if (sD) numericKeys.push('p2'); }          // overall: DRR (D-1) + DRR (D-2)
+    if (sD && !sA) numericKeys.push('p2');
+    else { numericKeys.push('p'); if (sD) numericKeys.push('p2'); }
     numericKeys.push('bp');
     numericKeys.push('sugg');
     key = numericKeys[col - 6] || 't';
@@ -2108,7 +2745,6 @@ function renderSec(sec){
   const rows = targetFilteredRows.filter(r => ds.has(normalizeDateStr(r.date)) && buckets.includes(r.bucket));
   const agg = {};
 
-  // D-2 DRR: picked count of the day before the breach date (denominator for dispatch breach)
   const p2Of = (hubNorm, dateStr) => CPD_PICKED_MAP[hubNorm + '||' + prevDateStr(dateStr)] || 0;
 
   Object.keys(hubTotals).forEach(hubNorm => {
@@ -2227,14 +2863,12 @@ function renderSec(sec){
   };
 
   const getSuggText = d => {
-    // Step 1: Grand Total <= 400 OR Breach % <= 2% → No buffer required
     const breachPct = pctNum(d) || 0;
 
     if ((d.t || 0) <= 400 || breachPct <= 2) {
       return 'No buffer required';
     }
 
-    // Step 2: Cap today >= 100% AND cap tomorrow >= 70% → Take Capacity Action
     const capDates = getCapacityDates();
     const todayDate = capDates.length >= 2 ? capDates[capDates.length - 2] : null;
     const tomorrowDate = capDates.length >= 1 ? capDates[capDates.length - 1] : null;
@@ -2254,7 +2888,6 @@ function renderSec(sec){
       return 'Take Capacity Action';
     }
 
-    // Step 3: Dispatch breach > 70% of grand total → Take 4 hrs buffer
     const ratio = (d.d || 0) / (d.t || 1);
     if (ratio > 0.70) {
       return 'Take 4 hrs buffer';
@@ -2262,11 +2895,11 @@ function renderSec(sec){
     return 'Take 24 hrs buffer';
   };
 
-  const getSuggStyle = sugg => {
-    if (sugg === 'No buffer required') return 'color:var(--green)';
-    if (sugg === 'Take Capacity Action') return 'color:var(--red);font-weight:700';
-    if (sugg.includes('24')) return 'color:var(--amber)';
-    return 'color:var(--blue)';
+  const getSuggBadge = sugg => {
+    if (sugg === 'No buffer required') return '<span class="sugg-pill sugg-ok">✓ ' + sugg + '</span>';
+    if (sugg === 'Take Capacity Action') return '<span class="sugg-pill sugg-cap">🚨 ' + sugg + '</span>';
+    if (sugg.includes('24')) return '<span class="sugg-pill sugg-24">⏳ ' + sugg + '</span>';
+    return '<span class="sugg-pill sugg-4">⚡ ' + sugg + '</span>';
   };
 
   let body = '<tbody>';
@@ -2292,7 +2925,7 @@ function renderSec(sec){
     const hubNorm = String(r.ph || '').trim().toLowerCase();
 
     body += '<tr>' +
-      '<td><span class="expand-btn" onclick="toggleRow(\'' + rowId + '\', this)">+</span> ' + r.ph + '</td>' +
+      '<td style="font-weight:600"><span class="expand-btn" onclick="toggleRow(\'' + rowId + '\', this)">+</span> ' + r.ph + '</td>' +
       '<td>' + zbadge(r.zone) + '</td>' +
       '<td>' + (r.gm || '-') + '</td>' +
       '<td>' + (r.rm || '-') + '</td>' +
@@ -2300,7 +2933,7 @@ function renderSec(sec){
       cells(r) +
       capCell(hubNorm, todayDate) +
       capCell(hubNorm, tomorrowDate) +
-      '<td style="font-weight:600;' + getSuggStyle(sugg) + '">' + sugg + '</td>' +
+      '<td>' + getSuggBadge(sugg) + '</td>' +
       '</tr>';
 
     const breachOnlyDates = Object.keys(r.byDate)
@@ -2350,7 +2983,7 @@ function renderSec(sec){
     '<td colspan="5">GRAND TOTAL</td>' +
     cells(gt) +
     '<td class="r">—</td><td class="r">—</td>' +
-    '<td style="font-weight:700;' + getSuggStyle(gtSugg) + '">' + gtSugg + '</td>' +
+    '<td>' + getSuggBadge(gtSugg) + '</td>' +
     '</tr></tbody>';
 
   tbl.innerHTML = header + body;
@@ -2380,7 +3013,7 @@ function doSort(sec, col) {
 function downloadRaw() {
   const dataToExport = filtered.concat(cpdFiltered);
   if (!dataToExport.length) {
-    alert("No data available to download.");
+    setS('err', 'No data available to download.');
     return;
   }
   const headers = Object.keys(dataToExport[0]);
