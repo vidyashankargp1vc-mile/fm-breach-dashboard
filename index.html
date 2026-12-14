@@ -1181,7 +1181,7 @@ td.r{
   <div class="chart-card">
     <div class="chart-title">
       <span>📊 Breach Trend by Date</span>
-      <span class="chart-tag">Stacked Daily Volume</span>
+      <span class="chart-tag" id="trend-tag">Stacked Daily Volume</span>
     </div>
     <div class="chart-wrap">
       <canvas id="chart-trend"></canvas>
@@ -1191,7 +1191,7 @@ td.r{
   <div class="chart-card">
     <div class="chart-title">
       <span>◉ Breach Mix (Current Period)</span>
-      <span class="chart-tag">Share by Breach Bucket</span>
+      <span class="chart-tag" id="mix-tag">Share by Breach Bucket</span>
     </div>
     <div class="chart-wrap">
       <canvas id="chart-mix"></canvas>
@@ -1207,7 +1207,7 @@ td.r{
       <div class="card-title">
         <span class="dot" style="background:var(--teal);box-shadow:0 0 8px rgba(13,148,136,.45)"></span>
         Partner View — Hub wise
-        <span style="font-size:11px;font-weight:500;color:var(--muted)">(LOB dates only · absolute counts)</span>
+        <span id="partner-note" style="font-size:11px;font-weight:500;color:var(--muted)">(LOB dates only · absolute counts)</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <select id="f-partner" onchange="renderPartnerView()"
@@ -2130,11 +2130,21 @@ function datesForN(n){
   return new Set(available.slice(0,n));
 }
 
+// Average/Absolute toggle applies globally (KPIs, charts, all tables)
+function avgOn(days){ return kpiMode === 'avg' && days > 1; }
+function fmtAvgOrAbs(v, days){
+  return avgOn(days)
+    ? ((v || 0) / days).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : N(v);
+}
+
 function setKpiMode(mode, el){
   kpiMode = mode;
   document.getElementById('tp-kpi-mode').querySelectorAll('.pt').forEach(t => t.classList.remove('on'));
   el.classList.add('on');
   renderKPIs();
+  renderCharts();
+  renderAll();
 }
 
 function setKpiP(days,el){
@@ -2302,6 +2312,12 @@ function renderCharts(){
     ...cpdRows.map(r => normalizeDateStr(r.date))
   ])].sort((a,b) => dv(a) - dv(b));
 
+  const days = ds.size || 1;
+  const on = avgOn(days);
+  const fmtV = v => on ? v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : N(v);
+  document.getElementById('trend-tag').textContent = on ? 'Stacked Daily Volume · dashed = avg daily total' : 'Stacked Daily Volume · absolute';
+  document.getElementById('mix-tag').textContent = on ? 'Avg daily count · share %' : 'Absolute count · share %';
+
   const getCount = (date, bucket) => {
     const targetRows = (bucket === BD) ? cpdRows : mainRows;
     return targetRows.filter(r => normalizeDateStr(r.date) === date && r.bucket === bucket)
@@ -2318,15 +2334,22 @@ function renderCharts(){
         { label:'EKL', data:allDatesList.map(d => getCount(d,BE)), backgroundColor:'#8B5CF6', borderRadius:3, stack:'s' },
         { label:'Auto Reset', data:allDatesList.map(d => getCount(d,BR)), backgroundColor:'#10B981', borderRadius:3, stack:'s' },
         { label:'Dispatch', data:allDatesList.map(d => getCount(d,BD)), backgroundColor:'#F59E0B', borderRadius:3, stack:'s' }
-      ]
+      ].concat(on ? [{
+        type:'line', label:'Avg daily total',
+        data:allDatesList.map(() => {
+          const tot = [BA,BE,BR,BD].reduce((s,b) => s + allDatesList.reduce((x,d) => x + getCount(d,b), 0), 0);
+          return +(tot / days).toFixed(1);
+        }),
+        borderColor:'#0F172A', borderDash:[6,4], borderWidth:2, pointRadius:0, fill:false, order:0
+      }] : [])
     },
     options:{
       responsive:true,
       maintainAspectRatio:false,
       animation:{ duration:650, easing:'easeOutQuart' },
       scales:{
-        x:{ grid:{ display:false }, ticks:{ font:{ family:'Inter', size:11, weight:'600' }, color:'#475569' } },
-        y:{ grid:{ color:'#F1F5F9' }, ticks:{ font:{ family:'Inter', size:11 }, color:'#64748B' } }
+        x:{ stacked:true, grid:{ display:false }, ticks:{ font:{ family:'Inter', size:11, weight:'600' }, color:'#475569' } },
+        y:{ stacked:true, grid:{ color:'#F1F5F9' }, ticks:{ font:{ family:'Inter', size:11 }, color:'#64748B' } }
       },
       plugins:{
         legend:{ position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:14, font:{ family:'Inter', size:11, weight:'600' } } },
@@ -2335,12 +2358,13 @@ function renderCharts(){
     }
   });
 
-  const mix = [
+  const mixRaw = [
     mainRows.filter(r => r.bucket === BA).reduce((sum,r) => sum + (r.cnt || 0), 0),
     mainRows.filter(r => r.bucket === BE).reduce((sum,r) => sum + (r.cnt || 0), 0),
     mainRows.filter(r => r.bucket === BR).reduce((sum,r) => sum + (r.cnt || 0), 0),
     cpdRows.filter(r => r.bucket === BD).reduce((sum,r) => sum + (r.cnt || 0), 0)
   ];
+  const mix = mixRaw.map(v => on ? v / days : v);
 
   if(chartMix) chartMix.destroy();
   chartMix = new Chart(document.getElementById('chart-mix').getContext('2d'), {
@@ -2370,7 +2394,7 @@ function renderCharts(){
             label: ctx => {
               const total = ctx.dataset.data.reduce((a,b) => a+b, 0);
               const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
-              return ctx.label + ': ' + N(ctx.parsed) + ' (' + pct + '%)';
+              return ctx.label + ': ' + fmtV(ctx.parsed) + ' (' + pct + '%)';
             }
           }
         },
@@ -2425,6 +2449,9 @@ function doGmSort(ci) {
 
 function renderGmView() {
   const ds = datesForN(gmPeriod);
+  const days = ds.size || 1;
+  const N = v => fmtAvgOrAbs(v, days);   // local override: avg/abs aware
+  const pre = avgOn(days) ? 'Avg ' : '';
   const rows = filtered.filter(r => ds.has(normalizeDateStr(r.date)));
   const { hubTotals } = computeHubPickups(ds, PICKED_MAP);
   const hubTotals2 = computeHubPickups(prevDates(ds), CPD_PICKED_MAP).hubTotals;
@@ -2487,13 +2514,13 @@ function renderGmView() {
 
   let html = '<thead><tr>'
     + thG('GM', 0)
-    + thG('Total Breach', 1, 'r')
-    + thG('Attempt Breach', 2, 'r')
-    + thG('EKL Issue', 3, 'r')
-    + thG('Auto Reset', 4, 'r')
-    + thG('Dispatch Breach', 5, 'r')
-    + thG('DRR (D-1)', 6, 'r')
-    + thG('DRR (D-2)', 7, 'r')
+    + thG(pre + 'Total Breach', 1, 'r')
+    + thG(pre + 'Attempt Breach', 2, 'r')
+    + thG(pre + 'EKL Issue', 3, 'r')
+    + thG(pre + 'Auto Reset', 4, 'r')
+    + thG(pre + 'Dispatch Breach', 5, 'r')
+    + thG(pre + 'DRR (D-1)', 6, 'r')
+    + thG(pre + 'DRR (D-2)', 7, 'r')
     + thG('Breach %', 8, 'r')
     + '</tr></thead>';
 
@@ -2550,6 +2577,7 @@ function doPartnerSort(ci) {
 }
 
 function togglePartnerRow(idx, btn) {
+  const N = v => fmtAvgOrAbs(v, (PARTNER_DETAIL[idx] || {}).days || 1);
   const tr = document.getElementById('pv-' + idx);
   if (tr.style.display !== 'none') {
     tr.style.display = 'none';
@@ -2592,6 +2620,11 @@ function renderPartnerView() {
   const avail = LOB_DATES.filter(d => activeDates().has(d));
   const ds = new Set(partnerPeriod === 999 ? avail : avail.slice(0, partnerPeriod));
   const inPeriod = scoped.filter(r => ds.has(normalizeDateStr(r.date)));
+  const days = ds.size || 1;
+  const N = v => fmtAvgOrAbs(v, days);   // local override: avg/abs aware
+  const pre = avgOn(days) ? 'Avg ' : '';
+  const note = document.getElementById('partner-note');
+  if (note) note.textContent = avgOn(days) ? '(LOB dates only · avg daily counts)' : '(LOB dates only · absolute counts)';
 
   const hubTotal = {};
   inPeriod.forEach(r => {
@@ -2642,14 +2675,15 @@ function renderPartnerView() {
 
   let html = '<thead><tr>'
     + thP('Hub', 0) + thP('Zone', 1) + thP('GM', 2) + thP('RM', 3) + thP('AM', 4)
-    + thP('Total Breach', 5, 'r') + thP('Partners', 6, 'r') + thP('Attempt Breach', 7, 'r')
-    + thP('EKL Issue', 8, 'r') + thP('Auto Reset', 9, 'r') + thP('Dispatch Breach', 10, 'r')
+    + thP(pre + 'Total Breach', 5, 'r') + thP('Partners', 6, 'r') + thP(pre + 'Attempt Breach', 7, 'r')
+    + thP(pre + 'EKL Issue', 8, 'r') + thP(pre + 'Auto Reset', 9, 'r') + thP(pre + 'Dispatch Breach', 10, 'r')
     + '</tr></thead><tbody>';
 
   PARTNER_DETAIL = {};
   list.forEach((H, idx) => {
     PARTNER_DETAIL[idx] = {
       ph: H.ph,
+      days: days,
       hubTotal: hubTotal[lc(H.ph)] || 0,
       partners: Object.values(H.pmap).sort((x, y) => y.t - x.t)
     };
@@ -2661,7 +2695,7 @@ function renderPartnerView() {
       + '<td>' + (H.rm || '-') + '</td>'
       + '<td>' + (H.am || '-') + '</td>'
       + '<td class="r" style="color:var(--breach);font-weight:700">' + N(H.t) + '</td>'
-      + '<td class="r">' + N(H.pc) + '</td>'
+      + '<td class="r">' + H.pc.toLocaleString() + '</td>'
       + '<td class="r">' + N(H.a) + '</td>'
       + '<td class="r">' + N(H.e) + '</td>'
       + '<td class="r">' + N(H.ar) + '</td>'
@@ -2736,7 +2770,7 @@ function renderSec(sec){
   const buckets = sec === 0 ? ALL : sec === 1 ? PICKUP : [BD];
   const ds = datesForN(periods[sec]);
   const periodDays = ds.size || 1;
-  const showAverage = periodDays > 1;
+  const showAverage = avgOn(periodDays);
 
   const targetPickedMap = isDispatchSec ? CPD_PICKED_MAP : PICKED_MAP;
   const targetFilteredRows = isDispatchSec ? cpdFiltered : filtered;
