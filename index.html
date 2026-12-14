@@ -1720,7 +1720,12 @@ function init(payload, cpdPayload, lobPayload){
 
   if (lobPayload && Array.isArray(lobPayload.lob_data)) {
     LOB_RAW = processDataSet({ breach_data: lobPayload.lob_data }).rows;
-    LOB_RAW.forEach(r => { r.partner = canon('partner', r.partner) || 'Unknown'; });
+    LOB_RAW.forEach(r => {
+      r.partner = canon('partner', r.partner) || 'Unknown';
+      // UNKNOWN / blank line of business is counted under APM
+      const l = lc(r.lob != null && r.lob !== '' ? r.lob : r.line_of_business);
+      r.lob = (!l || l === 'unknown') ? 'APM' : l.toUpperCase();
+    });
     const pickedDateSet = new Set(Object.keys(PICKED_MAP).map(k => k.split('||')[1]));
     LOB_DATES = [...new Set(LOB_RAW.map(r => r.date))]
       .filter(d => d && pickedDateSet.has(d))
