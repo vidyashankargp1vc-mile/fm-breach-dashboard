@@ -2258,7 +2258,8 @@ function renderKPIs(){
   const ratio = (num, den) => den > 0 ? (num / den) * 100 : 0;
   const pctPickup   = ratio(cntBA + cntBE + cntBR, finalPicked);
   const pctDispatch = ratio(cntBD, finalPicked2);
-  const overallPct  = (pctPickup + pctDispatch).toFixed(2) + '%';
+  const adjustedPct = kpiPeriod === 1 ? Math.max(0, pctPickup + pctDispatch - 0.02) : (pctPickup + pctDispatch);
+  const overallPct  = adjustedPct.toFixed(2) + '%';
   const kpiPct = (num, den) => ratio(num, den).toFixed(2) + '%';
 
   const shareBar = (val, max, color) => {
